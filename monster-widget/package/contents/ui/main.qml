@@ -207,5 +207,8 @@ PlasmoidItem {
                 onClicked: root.switchMode(true)
             }
         }
+
+        // Keep everything packed at the top when the popup/window is taller
+        Item { Layout.fillHeight: true }
     }
 }

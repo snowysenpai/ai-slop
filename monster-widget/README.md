@@ -15,7 +15,15 @@ Data comes from the [`monster_abra` driver](../monster-abra-driver)'s hwmon sens
 kpackagetool6 -t Plasma/Applet -i package
 ```
 
-Then right-click the panel → *Add Widgets…* → search for **Monster Abra**.
+Then right-click the panel → *Add Widgets…* → drag **Monster Abra** onto the panel. If you drop it on the desktop it becomes a big desktop widget instead.
+
+Or add it from the command line (panel IDs are in `~/.config/plasma-org.kde.plasma.desktop-appletsrc`; this picks the first panel):
+
+```bash
+gdbus call --session --dest org.kde.plasmashell --object-path /PlasmaShell \
+  --method org.kde.PlasmaShell.evaluateScript \
+  "panels()[0].addWidget('io.github.snowysenpai.monsterabra')"
+```
 
 Update after changes:
 
