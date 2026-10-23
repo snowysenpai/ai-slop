@@ -1,42 +1,29 @@
 #!/usr/bin/env bash
-# Build, sign (if a key is available), install and reload the monster_abra driver.
+# Install the monster_abra driver for the running kernel and for every future
+# kernel (via a kernel-install plugin), then reload it.
 # Usage: sudo ./install.sh
 #
-# Signing uses the akmods key by default (Fedora). Override with:
+# Signing uses the Fedora akmods key by default. Override with:
 #   sudo SIGN_KEY=/path/key.priv SIGN_CERT=/path/cert.der ./install.sh
 set -euo pipefail
 
-SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 KVER=$(uname -r)
+PLUGIN=/etc/kernel/install.d/90-monster-abra.install
 DEST=/lib/modules/$KVER/extra/monster-abra
-KEY=${SIGN_KEY:-/etc/pki/akmods/private/private_key.priv}
-CERT=${SIGN_CERT:-/etc/pki/akmods/certs/public_key.der}
-SIGN=/usr/src/kernels/$KVER/scripts/sign-file
-[ -x "$SIGN" ] || SIGN=/lib/modules/$KVER/build/scripts/sign-file
 
 [ "$(id -u)" -eq 0 ] || { echo "run with sudo"; exit 1; }
-BUILD_USER=${SUDO_USER:-root}
 
-echo "==> Building"
-rm -f "$SRC/monster_abra.ko"   # a root-owned leftover would block the user build
-sudo -u "$BUILD_USER" make -C "/lib/modules/$KVER/build" M="$SRC" modules >/dev/null
+echo "==> Installing sources and kernel-install plugin"
+install -Dm644 "$HERE/monster_abra.c" /usr/src/monster-abra/monster_abra.c
+install -Dm644 "$HERE/Makefile" /usr/src/monster-abra/Makefile
+install -Dm755 "$HERE/90-monster-abra.install" "$PLUGIN"
 
-echo "==> Signing"
-# Strip debug info BEFORE signing (stripping afterwards breaks the signature)
-strip --strip-debug "$SRC/monster_abra.ko"
-if [ -r "$KEY" ] && [ -r "$CERT" ]; then
-    "$SIGN" sha256 "$KEY" "$CERT" "$SRC/monster_abra.ko"
-else
-    echo "    no signing key found, skipping (module won't load with Secure Boot on)"
-fi
-
-echo "==> Installing"
-mkdir -p "$DEST"
+echo "==> Building for $KVER"
 # Keep a backup of the first module we replace
 [ -e "$DEST/monster_abra.ko.xz" ] && cp -n "$DEST/monster_abra.ko.xz" "$DEST/monster_abra.ko.xz.bak"
-# The in-kernel xz decompressor only accepts CRC32 (same settings as the kernel's own)
-xz --check=crc32 --lzma2=dict=1MiB -c "$SRC/monster_abra.ko" > "$DEST/monster_abra.ko.xz"
-depmod -a "$KVER"
+"$PLUGIN" add "$KVER"
+[ -e "$DEST/monster_abra.ko.xz" ] || { echo "build failed, see above"; exit 1; }
 
 echo "==> Reloading"
 systemctl stop thermal-kbd 2>/dev/null || true
@@ -48,6 +35,5 @@ systemctl try-restart tuned-ppd 2>/dev/null || true
 systemctl start thermal-kbd 2>/dev/null || true
 
 echo "==> Done: $(modinfo -F parm monster_abra)"
-echo "    Sensor cache: $(cat /sys/module/monster_abra/parameters/sensor_cache_ms) ms"
-[ -e "$DEST/monster_abra.ko.xz.bak" ] && echo "    Previous module backed up as $DEST/monster_abra.ko.xz.bak"
+echo "    Future kernels are handled by $PLUGIN"
 exit 0

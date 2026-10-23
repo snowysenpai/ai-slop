@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# kernel-install plugin: rebuild the monster_abra driver for every new kernel.
+#
+# Installed to /etc/kernel/install.d/ by install.sh. kernel-install calls it as
+#   90-monster-abra.install add|remove KERNEL_VERSION ENTRY_DIR KERNEL_IMAGE
+# Sources live in /usr/src/monster-abra (copied there by install.sh).
+#
+# A failed build must never break a kernel update, so this always exits 0.
+
+COMMAND=${1:-}
+KVER=${2:-}
+SRC=${MONSTER_ABRA_SRC:-/usr/src/monster-abra}
+DEST=/lib/modules/$KVER/extra/monster-abra
+KEY=${SIGN_KEY:-/etc/pki/akmods/private/private_key.priv}
+CERT=${SIGN_CERT:-/etc/pki/akmods/certs/public_key.der}
+
+log() { echo "monster-abra: $*" >&2; }
+
+build_and_install() {
+    local kdir=/lib/modules/$KVER/build sign work
+    [ -d "$kdir" ] || kdir=/usr/src/kernels/$KVER
+    if [ ! -f "$kdir/Makefile" ]; then
+        log "no kernel headers for $KVER (install kernel-devel-$KVER), skipping"
+        return 1
+    fi
+    [ -f "$SRC/monster_abra.c" ] || { log "no sources in $SRC, skipping"; return 1; }
+
+    work=$(mktemp -d) || return 1
+    trap 'rm -rf "$work"' RETURN
+    cp "$SRC/monster_abra.c" "$SRC/Makefile" "$work/"
+
+    if ! make -C "$kdir" M="$work" modules >"$work/build.log" 2>&1; then
+        log "build failed for $KVER:"; tail -20 "$work/build.log" >&2
+        return 1
+    fi
+
+    # Strip BEFORE signing (stripping afterwards breaks the signature)
+    strip --strip-debug "$work/monster_abra.ko"
+    sign=$kdir/scripts/sign-file
+    if [ -r "$KEY" ] && [ -r "$CERT" ] && [ -x "$sign" ]; then
+        "$sign" sha256 "$KEY" "$CERT" "$work/monster_abra.ko"
+    else
+        log "no signing key, module left unsigned (won't load with Secure Boot)"
+    fi
+
+    mkdir -p "$DEST"
+    # The in-kernel xz decompressor only accepts CRC32 (same as the kernel's own)
+    xz --check=crc32 --lzma2=dict=1MiB -c "$work/monster_abra.ko" > "$DEST/monster_abra.ko.xz"
+    depmod -a "$KVER"
+    log "installed for $KVER"
+}
+
+case "$COMMAND" in
+    add)
+        [ -n "$KVER" ] && build_and_install
+        ;;
+    remove)
+        # Otherwise the leftover extra/ dir keeps /lib/modules/$KVER around
+        [ -n "$KVER" ] && rm -rf "$DEST" && rmdir "/lib/modules/$KVER/extra" 2>/dev/null
+        ;;
+esac
+exit 0

@@ -49,12 +49,19 @@ The EC has no charge limit (`0x07B9` reads `0`), and it ignores writes to the ch
 
 ## Install
 
-You need kernel headers (`kernel-devel` on Fedora), `make` and `xz`.
+You need kernel headers (`kernel-devel` on Fedora; `kernel-devel-matched` keeps them in sync with kernel updates), `make` and `xz`.
 
 ```bash
 sudo ./install.sh
 ```
 
-The script builds the module, strips it, signs it with the Fedora akmods key when available (or `SIGN_KEY=` / `SIGN_CERT=`), compresses it the way the kernel expects (xz, CRC32), installs it to `/lib/modules/$(uname -r)/extra/monster-abra/`, reloads it, and restarts UPower and tuned-ppd so they see the new devices. The first module it replaces is kept as `monster_abra.ko.xz.bak`.
+This:
 
-Rebuild after every kernel update (or package it with DKMS/akmods).
+1. copies the sources to `/usr/src/monster-abra/`
+2. installs the [`kernel-install`](https://www.freedesktop.org/software/systemd/man/latest/kernel-install.html) plugin `/etc/kernel/install.d/90-monster-abra.install`
+3. builds the module for the running kernel, strips it, signs it with the Fedora akmods key when available (or `SIGN_KEY=` / `SIGN_CERT=`), compresses it the way the kernel expects (xz, CRC32) and installs it to `/lib/modules/$(uname -r)/extra/monster-abra/`
+4. reloads the driver, and restarts UPower and tuned-ppd so they see the new devices
+
+**Kernel updates:** the plugin runs for every newly installed kernel and repeats step 3 for it, so the driver keeps working after `dnf upgrade`. A failed build only prints a warning and never blocks the kernel update. When a kernel is removed, its copy of the module is removed too.
+
+The first module `install.sh` replaces is kept as `monster_abra.ko.xz.bak`.
