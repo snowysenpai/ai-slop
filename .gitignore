@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+
+# kernel build output
+*.o
+*.ko
+*.ko.xz
+*.mod
+*.mod.c
+*.cmd
+.module-common.o
+modules.order
+Module.symvers
+.tmp_versions/
