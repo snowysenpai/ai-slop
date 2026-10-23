@@ -1,0 +1,5 @@
+# Monster Abra A5 V15.5 (Tongfang GK5MP): the EC reports the Fn key itself on
+# the AT keyboard as scancode e078. Without a mapping every Fn press logs
+# "atkbd: Unknown key pressed ... setkeycodes e078" twice.
+evdev:atkbd:dmi:*:svnMONSTER:pnABRAA5V15.5:*
+ KEYBOARD_KEY_f8=fn
