@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "snowysenpai"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "CPU/GPU temperature, fan speed and Office/Gaming mode for Monster Abra (Tongfang GK5MP) laptops",
+        "Description[tr]": "Monster Abra (Tongfang GK5MP) için CPU/GPU sıcaklığı, fan devri ve Ofis/Oyun modu",
+        "Icon": "input-gaming",
+        "Id": "io.github.snowysenpai.monsterabra",
+        "License": "GPL-2.0",
+        "Name": "Monster Abra",
+        "Version": "0.1",
+        "Website": "https://github.com/snowysenpai/ai-slop"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -26,6 +26,7 @@ Other Tongfang/Uniwill machines (XMG, Eluktronics, Machenike, other Monster mode
 | [`monster-osd/`](monster-osd) | Shows KDE on-screen displays for the fan button (🍃 Office / 🎮 Gaming mode) and the Fn keyboard backlight keys |
 | [`touchpad-led/`](touchpad-led) | Makes the touchpad "disabled" LED work: when KDE turns the touchpad off, it is also switched off in hardware and the LED lights up |
 | [`thermal-keyboard/`](thermal-keyboard) | Colors the RGB keyboard by CPU temperature: blue when cool, red and blinking when hot |
+| [`monster-widget/`](monster-widget) | KDE Plasma 6 panel widget: temperatures, fan speeds and Office/Gaming mode buttons |
 | [`fn-key/`](fn-key) | hwdb rule that stops the `Unknown key ... e078` spam in `dmesg` (it is the Fn key) |
 
 Each folder has its own README with install steps.
@@ -61,6 +62,7 @@ Yapay zekâ ile birlikte hafta sonu yapılmış projeler, ismi de oradan geliyor
 - **`monster-osd/`**: Fan tuşuna ve Fn klavye ışığı tuşlarına basınca ekranın ortasında gösterge
 - **`touchpad-led/`**: Touchpad kapatılınca sol üst köşedeki LED'in yanması
 - **`thermal-keyboard/`**: Klavye rengini CPU sıcaklığına göre değiştirir: serinken mavi, ısınınca kırmızı
+- **`monster-widget/`**: KDE paneli için widget: sıcaklıklar, fan devirleri ve Ofis/Oyun modu düğmeleri
 - **`fn-key/`**: `dmesg`'deki `Unknown key ... e078` uyarısını susturur (Fn tuşunun kendisi)
 
 Bulduğumuz ilginç şeyler:
