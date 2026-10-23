@@ -1,0 +1,3 @@
+# Monster Abra touchpad (PixArt 093A:0255): oturumdaki kullanıcıya hidraw erişimi ver,
+# böylece monster_touchpad_led.py root olmadan touchpad LED'ini yönetebilir.
+SUBSYSTEM=="hidraw", KERNELS=="0018:093A:0255.*", TAG+="uaccess"

@@ -1,0 +1,12 @@
+[Unit]
+Description=Monster touchpad LED (KDE touchpad kapaninca LED yanar)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/bin/monster_touchpad_led.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target
