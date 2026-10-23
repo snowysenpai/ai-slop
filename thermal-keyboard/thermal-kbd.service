@@ -1,0 +1,12 @@
+[Unit]
+Description=Termal klavye: Monster klavye RGB'sini CPU sicakligina gore boyar
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/thermal_kbd.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
