@@ -17,8 +17,8 @@ PlasmoidItem {
     property real gpuTemp: NaN
     property int fan1: -1
     property int fan2: -1
-    property string profile: ""           // platform_profile: low-power / performance
-    readonly property bool gaming: profile === "performance"
+    property string profile: ""           // driver odm_profile: power_save / gaming / ...
+    readonly property bool gaming: profile !== "" && profile !== "power_save"
     readonly property bool driverMissing: isNaN(cpuTemp)
     // Fan presets (fan-curve service); empty = service not installed
     property string officeFan: ""
@@ -29,7 +29,9 @@ PlasmoidItem {
         "for h in /sys/class/hwmon/hwmon*; do " +
         "[ \"$(cat $h/name)\" = monster_abra ] && " +
         "cat $h/temp1_input $h/temp2_input $h/fan1_input $h/fan2_input; done; " +
-        "echo profile=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null); " +
+        // Not /sys/firmware/acpi/platform_profile: tuned-ppd ignores fan-button
+        // changes that arrive while anyone has that file open.
+        "echo profile=$(cat /sys/bus/wmi/devices/ABBC0F6F-*/control/odm_profile 2>/dev/null); " +
         "echo office=$(cat /var/lib/monster-fancurve/office 2>/dev/null); " +
         "echo gaming=$(cat /var/lib/monster-fancurve/gaming 2>/dev/null)"
 

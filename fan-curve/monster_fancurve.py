@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Fan presets for the Monster Abra, like the Windows Control Center.
 
-Office mode (platform_profile low-power):
+Office mode (odm_profile power_save, platform_profile low-power):
     otomatik  EC decides (default)
     sessiz / dengeli / yuksek
               multi-point curves (temperature -> fan %), linear in between,
               like the Windows Control Center. Defaults below; override them
               in /etc/monster-fancurve.json.
-Gaming mode (platform_profile performance):
+Gaming mode (any other odm_profile, platform_profile performance):
     otomatik  EC decides (default)
     max       fans at full speed
 
@@ -30,7 +30,10 @@ import time
 
 STATE_DIR = "/var/lib/monster-fancurve"
 CONTROL_GLOB = "/sys/bus/wmi/devices/ABBC0F6F-*/control"
-PLATFORM_PROFILE = "/sys/firmware/acpi/platform_profile"
+# The mode is read from the driver's own attribute, NOT from
+# /sys/firmware/acpi/platform_profile: tuned-ppd ignores fan-button changes
+# that arrive while anyone has that file open, so polling it causes desyncs.
+ODM_PROFILE = "odm_profile"
 
 LEVEL_MIN, LEVEL_MAX = 80, 200   # driver's safe manual range (200 ~ 100 %)
 HARD_LIMIT = 85.0                # never run manual curves above this
@@ -197,7 +200,7 @@ class FanControl:
         if not ctrl or temp is None:
             return
 
-        if read(PLATFORM_PROFILE) == "performance":
+        if read(os.path.join(ctrl, ODM_PROFILE)) != "power_save":
             mode = "max" if preset("gaming", GAMING_PRESETS) == "max" else "auto"
             self.set_mode(ctrl, mode)
             return
