@@ -1,0 +1,46 @@
+# monster_abra kernel driver
+
+A WMI driver for the **Monster Abra A5 V15.5** (Tongfang GK5MP5V / Uniwill EC). It only binds when the DMI vendor is `MONSTER` and the product name is `ABRA A5 V15.5`.
+
+## Features
+
+| Interface | What it gives you |
+|---|---|
+| hwmon `monster_abra` | CPU and GPU temperature, main and secondary fan RPM. Values are cached (see `sensor_cache_ms`) |
+| LED `monster:rgb:kbd_backlight` | Multicolor RGB keyboard backlight (`multi_intensity` + `brightness`, max 200), with `brightness_hw_changed` when the Fn keys change the level |
+| `platform_profile` | `low-power` = Office mode, `performance` = Gaming mode. Works with power-profiles-daemon / tuned-ppd, so the KDE battery applet can switch it. Fan-button changes are picked up within about 2 s |
+| WMI events | Listens on `ABBC0F72-...` for hotkey OSD events (keyboard backlight levels) |
+| `control/` sysfs group | Fan and EC controls, listed below |
+
+### `control/` attributes
+
+Path: `/sys/bus/wmi/devices/ABBC0F6F-8EA1-11D1-00A0-C90629100000-*/control/`
+
+| File | Values |
+|---|---|
+| `fan_mode` | `auto`, `manual`, `max` |
+| `fan1_level`, `fan2_level` | `80`-`200`, used in `manual` mode |
+| `odm_profile` | `power_save` (Office, `0xA0`), `gaming` (Gaming, `0x20`), `enthusiast` (`0x00`), `overboost` (`0x10`) |
+| `kbd_effect` | `static`, `breathing1`-`breathing4`, `rainbow` |
+
+The driver always returns fan control to the EC (automatic) when it unloads.
+
+### Module parameter
+
+`sensor_cache_ms` (default `1000`, `0` = no cache): how long a hwmon value is reused before the EC is read again. Every EC read is a ~60 ms WMI/AML round trip, so caching matters. It can be changed at runtime:
+
+```bash
+echo 2000 | sudo tee /sys/module/monster_abra/parameters/sensor_cache_ms
+```
+
+## Install
+
+You need kernel headers (`kernel-devel` on Fedora), `make` and `xz`.
+
+```bash
+sudo ./install.sh
+```
+
+The script builds the module, strips it, signs it with the Fedora akmods key when available (or `SIGN_KEY=` / `SIGN_CERT=`), compresses it the way the kernel expects (xz, CRC32), installs it to `/lib/modules/$(uname -r)/extra/monster-abra/`, reloads it, and restarts UPower and tuned-ppd so they see the new devices. The first module it replaces is kept as `monster_abra.ko.xz.bak`.
+
+Rebuild after every kernel update (or package it with DKMS/akmods).
