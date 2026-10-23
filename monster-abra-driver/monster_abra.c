@@ -1510,6 +1510,30 @@ static const struct platform_profile_ops monster_pp_ops = {
     .profile_set = monster_pp_set,
 };
 
+/*
+ * Kernel-side safety net for manual fan control: if userspace set slow fans
+ * and then hung or crashed, give the fans back to the EC before the CPU gets
+ * hot. Runs from the 2 s profile poll, so it needs no extra EC traffic beyond
+ * one (cached) temperature read.
+ */
+#define MONSTER_FAN_FAILSAFE_MC  88000
+
+static void monster_fan_failsafe(struct monster_abra_data *data)
+{
+    long temp;
+
+    if (READ_ONCE(data->fan_control_mode) != MONSTER_FAN_MANUAL)
+        return;
+
+    if (monster_sensor_read(data, MONSTER_SENSOR_CPU_TEMP, &temp))
+        return;
+
+    if (temp >= MONSTER_FAN_FAILSAFE_MC && !monster_fan_auto(data))
+        dev_warn(&data->wdev->dev,
+                 "CPU at %ld C in manual fan mode, fans returned to EC control\n",
+                 temp / 1000);
+}
+
 static void monster_profile_work(struct work_struct *work)
 {
     struct monster_abra_data *data =
@@ -1521,6 +1545,8 @@ static void monster_profile_work(struct work_struct *work)
         data->profile_bits = bits;
         platform_profile_notify(data->ppdev);
     }
+
+    monster_fan_failsafe(data);
 
     schedule_delayed_work(&data->profile_work,
                           msecs_to_jiffies(MONSTER_PROFILE_POLL_MS));

@@ -1,0 +1,13 @@
+[Unit]
+Description=Monster Abra fan presets (Office: sessiz/dengeli/yuksek, Gaming: max)
+After=systemd-modules-load.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/monster_fancurve.py
+# Always hand the fans back to the EC, even if the script crashed
+ExecStopPost=/bin/sh -c 'for f in /sys/bus/wmi/devices/ABBC0F6F-*/control/fan_mode; do [ -e "$f" ] && echo auto > "$f"; done; true'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

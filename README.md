@@ -27,6 +27,7 @@ Other Tongfang/Uniwill machines (XMG, Eluktronics, Machenike, other Monster mode
 | [`touchpad-led/`](touchpad-led) | Makes the touchpad "disabled" LED work: when KDE turns the touchpad off, it is also switched off in hardware and the LED lights up |
 | [`thermal-keyboard/`](thermal-keyboard) | Colors the RGB keyboard by CPU temperature: blue when cool, red and blinking when hot |
 | [`monster-widget/`](monster-widget) | KDE Plasma 6 panel widget: temperatures, fan speeds and Office/Gaming mode buttons |
+| [`fan-curve/`](fan-curve) | Fan presets like the Windows Control Center: quiet/balanced/high in Office mode, max fan in Gaming mode, with several failsafes |
 | [`fn-key/`](fn-key) | hwdb rule that stops the `Unknown key ... e078` spam in `dmesg` (it is the Fn key) |
 
 Each folder has its own README with install steps.
@@ -63,6 +64,7 @@ Yapay zekâ ile birlikte hafta sonu yapılmış projeler, ismi de oradan geliyor
 - **`touchpad-led/`**: Touchpad kapatılınca sol üst köşedeki LED'in yanması
 - **`thermal-keyboard/`**: Klavye rengini CPU sıcaklığına göre değiştirir: serinken mavi, ısınınca kırmızı
 - **`monster-widget/`**: KDE paneli için widget: sıcaklıklar, fan devirleri ve Ofis/Oyun modu düğmeleri
+- **`fan-curve/`**: Windows'taki gibi fan ön ayarları: Ofis modunda sessiz/dengeli/yüksek, Oyun modunda max fan
 - **`fn-key/`**: `dmesg`'deki `Unknown key ... e078` uyarısını susturur (Fn tuşunun kendisi)
 
 Bulduğumuz ilginç şeyler:

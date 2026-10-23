@@ -20,12 +20,18 @@ PlasmoidItem {
     property string profile: ""           // platform_profile: low-power / performance
     readonly property bool gaming: profile === "performance"
     readonly property bool driverMissing: isNaN(cpuTemp)
+    // Fan presets (fan-curve service); empty = service not installed
+    property string officeFan: ""
+    property string gamingFan: ""
+    readonly property string fanStateDir: "/var/lib/monster-fancurve"
 
     readonly property string readCmd:
         "for h in /sys/class/hwmon/hwmon*; do " +
         "[ \"$(cat $h/name)\" = monster_abra ] && " +
         "cat $h/temp1_input $h/temp2_input $h/fan1_input $h/fan2_input; done; " +
-        "echo profile=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null)"
+        "echo profile=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null); " +
+        "echo office=$(cat /var/lib/monster-fancurve/office 2>/dev/null); " +
+        "echo gaming=$(cat /var/lib/monster-fancurve/gaming 2>/dev/null)"
 
     function setProfileCmd(ppdProfile) {
         return "gdbus call --system --dest net.hadess.PowerProfiles " +
@@ -50,6 +56,10 @@ PlasmoidItem {
         for (const line of lines) {
             if (line.startsWith("profile="))
                 profile = line.substring(8)
+            else if (line.startsWith("office="))
+                officeFan = line.substring(7)
+            else if (line.startsWith("gaming="))
+                gamingFan = line.substring(7)
             else
                 values.push(parseInt(line))
         }
@@ -90,6 +100,11 @@ PlasmoidItem {
 
     function switchMode(toGaming) {
         executable.run(setProfileCmd(toGaming ? "performance" : "power-saver"))
+        refreshSoon.restart()
+    }
+
+    function setFanPreset(file, value) {
+        executable.run("echo " + value + " > " + fanStateDir + "/" + file)
         refreshSoon.restart()
     }
 
@@ -205,6 +220,39 @@ PlasmoidItem {
                 checkable: true
                 checked: root.gaming
                 onClicked: root.switchMode(true)
+            }
+        }
+
+        // Fan presets, like the Windows Control Center
+        ColumnLayout {
+            visible: !root.driverMissing && (root.gaming ? root.gamingFan : root.officeFan) !== ""
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.smallSpacing
+
+            PlasmaComponents.Label {
+                text: "Fan"
+                opacity: 0.7
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                Repeater {
+                    model: root.gaming
+                        ? [["otomatik", "Otomatik"], ["max", "Max"]]
+                        : [["otomatik", "Otomatik"], ["sessiz", "Sessiz"],
+                           ["dengeli", "Dengeli"], ["yuksek", "Yüksek"]]
+
+                    PlasmaComponents.Button {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        text: modelData[1]
+                        checkable: true
+                        checked: (root.gaming ? root.gamingFan : root.officeFan) === modelData[0]
+                        onClicked: root.setFanPreset(root.gaming ? "gaming" : "office", modelData[0])
+                    }
+                }
             }
         }
 

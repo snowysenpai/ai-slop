@@ -3,7 +3,7 @@
 A KDE Plasma 6 panel widget for the Monster Abra A5 V15.5:
 
 - **Panel:** mode icon (🍃 Office / 🎮 Gaming) and CPU temperature. The temperature turns orange at 80 °C and red at 90 °C.
-- **Popup:** CPU and GPU temperature, both fan speeds, and **Ofis / Oyun** buttons.
+- **Popup:** CPU and GPU temperature, both fan speeds, **Ofis / Oyun** buttons, and the [fan presets](../fan-curve) for the current mode (shown when the fan-curve service is installed).
 - **Middle click** on the panel icon toggles the mode without opening the popup.
 - **Tooltip:** everything at a glance.
 
