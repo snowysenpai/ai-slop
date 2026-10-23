@@ -33,6 +33,20 @@ The driver always returns fan control to the EC (automatic) when it unloads.
 echo 2000 | sudo tee /sys/module/monster_abra/parameters/sensor_cache_ms
 ```
 
+### EC register dump (debugfs)
+
+`/sys/kernel/debug/monster_abra/ec_regs` prints 20 known Uniwill EC registers (project ID, support flags, mode, PL settings, keyboard, charging) as hex and bits. It is read-only, so it also works with Secure Boot lockdown enabled (writable debugfs files are blocked there).
+
+```bash
+sudo ./ec-peek.sh
+```
+
+On this laptop it reports `PROJECT_ID = 0x0F` (`PROJECT_ID_CML_GAMING` in the mainline driver).
+
+### No battery charge control
+
+The EC has no charge limit (`0x07B9` reads `0`), and it ignores writes to the charging profile bits (`0x07A6` bits 5:4). The value reads back unchanged even though `0x078E` bit 3 is set. So there is no `charge_control_end_threshold` or charge profile on this model, and other Uniwill tools (e.g. TUXEDO's) cannot add one either.
+
 ## Install
 
 You need kernel headers (`kernel-devel` on Fedora), `make` and `xz`.

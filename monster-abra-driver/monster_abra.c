@@ -20,6 +20,8 @@
 #include <linux/platform_profile.h>
 #include <linux/devm-helpers.h>
 #include <linux/workqueue.h>
+#include <linux/debugfs.h>
+#include <linux/seq_file.h>
 #include <dt-bindings/leds/common.h>
 
 #define DRIVER_NAME "monster_abra"
@@ -1333,6 +1335,7 @@ static ssize_t odm_profile_store(struct device *dev,
 static DEVICE_ATTR_RW(odm_profile);
 
 
+
 /* kbd_effect ------------------------------------------------------- */
 
 static ssize_t kbd_effect_show(struct device *dev,
@@ -1549,6 +1552,86 @@ static int monster_platform_profile_init(struct monster_abra_data *data)
 }
 
 /* -------------------------------------------------------------------------- */
+/* DEBUGFS                                                                    */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * /sys/kernel/debug/monster_abra/ec_regs
+ *
+ * Dumps a fixed list of Uniwill EC registers (names from the mainline
+ * uniwill-laptop driver). Read-only on purpose: nothing here writes to the
+ * EC, and read-only debugfs files keep working under Secure Boot lockdown.
+ */
+static const struct {
+    u16 addr;
+    const char *name;
+} monster_dbg_regs[] = {
+    { 0x0740, "PROJECT_ID" },
+    { 0x0741, "AP_OEM" },
+    { 0x0742, "SUPPORT_5" },
+    { 0x074E, "BIOS_OEM" },
+    { 0x0751, "MANUAL_FAN_CTRL (mode)" },
+    { 0x0765, "SUPPORT_1" },
+    { 0x0766, "SUPPORT_2" },
+    { 0x0767, "TRIGGER" },
+    { 0x0768, "SWITCH_STATUS" },
+    { 0x0782, "BIOS_OEM_2" },
+    { 0x0783, "PL1_SETTING" },
+    { 0x0784, "PL2_SETTING" },
+    { 0x0785, "PL4_SETTING" },
+    { 0x078C, "KBD_STATUS" },
+    { 0x078E, "FAN_CTRL (bit3 = charging profile)" },
+    { 0x07A3, "BIOS_OEM_3" },
+    { 0x07A4, "BIOS_BYTE" },
+    { 0x07A5, "OEM_3" },
+    { 0x07A6, "OEM_4 (bits5:4 = charging profile)" },
+    { 0x07B9, "CHARGE_CTRL (bits6:0 = limit %)" },
+};
+
+static int monster_ec_regs_show(struct seq_file *s, void *unused)
+{
+    struct monster_abra_data *data = s->private;
+    char bits[9];
+    u8 value;
+    int i, bit;
+
+    for (i = 0; i < ARRAY_SIZE(monster_dbg_regs); i++) {
+        if (monster_ec_read(data, monster_dbg_regs[i].addr, &value)) {
+            seq_printf(s, "0x%04x  --    --------  %s (read failed)\n",
+                       monster_dbg_regs[i].addr, monster_dbg_regs[i].name);
+            continue;
+        }
+
+        /* the kernel's printf has no %b */
+        for (bit = 0; bit < 8; bit++)
+            bits[bit] = value & BIT(7 - bit) ? '1' : '0';
+        bits[8] = '\0';
+
+        seq_printf(s, "0x%04x  0x%02x  %s  %s\n",
+                   monster_dbg_regs[i].addr, value, bits,
+                   monster_dbg_regs[i].name);
+    }
+
+    return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(monster_ec_regs);
+
+static void monster_debugfs_remove(void *dir)
+{
+    debugfs_remove_recursive(dir);
+}
+
+static void monster_debugfs_init(struct monster_abra_data *data)
+{
+    struct dentry *dir = debugfs_create_dir(DRIVER_NAME, NULL);
+
+    debugfs_create_file("ec_regs", 0400, dir, data, &monster_ec_regs_fops);
+
+    if (devm_add_action_or_reset(&data->wdev->dev, monster_debugfs_remove, dir))
+        dev_warn(&data->wdev->dev, "debugfs cleanup registration failed\n");
+}
+
+/* -------------------------------------------------------------------------- */
 /* WMI DRIVER                                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1623,6 +1706,8 @@ static int monster_probe(struct wmi_device *wdev,
     if (ret)
         dev_warn(&wdev->dev,
                  "platform_profile registration failed: %d\n", ret);
+
+    monster_debugfs_init(data);
 
     mutex_lock(&monster_active_lock);
     monster_active = data;

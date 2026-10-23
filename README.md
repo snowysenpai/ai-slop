@@ -39,6 +39,7 @@ These are the details I could not find anywhere when I started. Hopefully they s
 - **The mysterious `atkbd: Unknown key pressed ... setkeycodes e078`** in `dmesg` is just the **Fn key** itself. It is harmless.
 - **The touchpad LED** is controlled by the PixArt touchpad itself (`093A:0255`), not by the EC. Setting the standard Precision Touchpad "Selective Reporting" feature report (ID 7, Surface Switch + Button Switch) to `0x00` turns the touchpad off and the LED on. `0x03` restores it.
 - **The BIOS "Core Voltage Offset"** menu is limited to -50 mV, but it applies to both core and cache. In my testing -70 mV gave about 6% higher all-core clocks under a thermal limit. The cooler can dissipate roughly 40 W sustained.
+- **No battery charge limit.** The EC reports `PROJECT_ID 0x0F` (CML gaming), has no percentage charge limit, and ignores writes to the charging profile bits, even though a support flag appears to be set.
 - Mainline Linux has an official Uniwill driver (`uniwill-laptop`, by Armin Wolf), but it binds to an `INOU0000` ACPI device that this 2020 BIOS does not have. Its [register definitions](https://github.com/torvalds/linux/tree/master/drivers/platform/x86/uniwill) were very helpful.
 
 ## Warnings
