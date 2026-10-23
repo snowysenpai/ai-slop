@@ -3,9 +3,10 @@
 
 Office mode (platform_profile low-power):
     otomatik  EC decides (default)
-    sessiz    slowest allowed speed until 70 °C, then back to the EC
-    dengeli   rises linearly from 45 °C to 85 °C
-    yuksek    ~70 % up to 70 °C, then up to full speed at 80 °C
+    sessiz / dengeli / yuksek
+              multi-point curves (temperature -> fan %), linear in between,
+              like the Windows Control Center. Defaults below; override them
+              in /etc/monster-fancurve.json.
 Gaming mode (platform_profile performance):
     otomatik  EC decides (default)
     max       fans at full speed
@@ -21,6 +22,7 @@ this too, even after a crash); and the driver itself returns them to the EC at
 
 import glob
 import grp
+import json
 import os
 import signal
 import sys
@@ -41,21 +43,55 @@ OFFICE_PRESETS = ("otomatik", "sessiz", "dengeli", "yuksek")
 GAMING_PRESETS = ("otomatik", "max")
 
 
-def lerp(t, t0, l0, t1, l1):
-    if t <= t0:
-        return l0
-    if t >= t1:
-        return l1
-    return round(l0 + (l1 - l0) * (t - t0) / (t1 - t0))
+CONFIG = "/etc/monster-fancurve.json"
 
-
-# Each curve returns a manual level, or None = hand control to the EC.
-# The second value is the temperature where the curve ends.
-CURVES = {
-    "sessiz": (lambda t: LEVEL_MIN, 70.0),
-    "dengeli": (lambda t: lerp(t, 45, LEVEL_MIN, 85, LEVEL_MAX), 85.0),
-    "yuksek": (lambda t: lerp(t, 70, 140, 80, LEVEL_MAX), 80.0),
+# [temperature °C, fan %] points; linear in between. Below the first point the
+# first speed is used; past the last point (and at HARD_LIMIT at the latest)
+# the EC takes over. The driver's minimum is 40 %.
+DEFAULT_CURVES = {
+    "sessiz":  [[45, 40], [60, 40], [70, 45], [75, 60], [80, 80], [85, 100]],
+    "dengeli": [[45, 40], [60, 60], [70, 70], [75, 80], [80, 90], [85, 100]],
+    "yuksek":  [[45, 70], [70, 70], [75, 85], [80, 100], [85, 100]],
 }
+
+
+def percent_to_level(percent):
+    return max(LEVEL_MIN, min(LEVEL_MAX, round(percent * LEVEL_MAX / 100)))
+
+
+def curve_level(points, temp):
+    if temp <= points[0][0]:
+        return percent_to_level(points[0][1])
+    for (t0, p0), (t1, p1) in zip(points, points[1:]):
+        if temp <= t1:
+            return percent_to_level(p0 + (p1 - p0) * (temp - t0) / (t1 - t0))
+    return percent_to_level(points[-1][1])
+
+
+def load_curves():
+    """Defaults, overridden per preset by /etc/monster-fancurve.json if valid."""
+    curves = {name: sorted(points) for name, points in DEFAULT_CURVES.items()}
+    try:
+        with open(CONFIG) as f:
+            user = json.load(f)
+    except FileNotFoundError:
+        return curves
+    except (OSError, ValueError) as e:
+        log(f"{CONFIG} ignored: {e}")
+        return curves
+    for name, points in user.items():
+        if name not in curves:
+            log(f"{CONFIG}: unknown preset {name!r} ignored")
+            continue
+        try:
+            points = sorted([float(t), float(p)] for t, p in points)
+            if len(points) < 2 or len({t for t, _ in points}) != len(points):
+                raise ValueError("need 2+ points with distinct temperatures")
+        except (TypeError, ValueError) as e:
+            log(f"{CONFIG}: preset {name!r} ignored: {e}")
+            continue
+        curves[name] = points
+    return curves
 
 
 def read(path, default=""):
@@ -108,6 +144,8 @@ def preset(name, allowed):
 
 class FanControl:
     def __init__(self):
+        self.curves = load_curves()
+        self.config_mtime = self._config_mtime()
         self.manual_since = None   # curve currently in charge?
         self.level = None
         self.last_change = 0.0
@@ -139,7 +177,22 @@ class FanControl:
         self.last_change = now
         self.manual_since = self.manual_since or now
 
+    @staticmethod
+    def _config_mtime():
+        try:
+            return os.stat(CONFIG).st_mtime
+        except OSError:
+            return None
+
     def tick(self, temp):
+        # Pick up edits to the config file without a restart
+        mtime = self._config_mtime()
+        if mtime != self.config_mtime:
+            self.config_mtime = mtime
+            self.curves = load_curves()
+            self.level = None  # re-apply with the new curve
+            log("curves reloaded")
+
         ctrl = control_dir()
         if not ctrl or temp is None:
             return
@@ -150,12 +203,12 @@ class FanControl:
             return
 
         name = preset("office", OFFICE_PRESETS)
-        if name not in CURVES:
+        if name not in self.curves:
             self.set_mode(ctrl, "auto")
             return
 
-        curve, end = CURVES[name]
-        end = min(end, HARD_LIMIT)
+        points = self.curves[name]
+        end = min(points[-1][0], HARD_LIMIT)
         # Past the end of the curve the EC takes over; only take control back
         # once the CPU has cooled a bit, so the fans don't flap at the edge.
         resume_below = end if self.manual_since else end - HYSTERESIS
@@ -163,7 +216,7 @@ class FanControl:
             self.set_mode(ctrl, "auto")
             return
 
-        self.set_level(ctrl, max(LEVEL_MIN, min(LEVEL_MAX, curve(temp))))
+        self.set_level(ctrl, curve_level(points, temp))
 
 
 def log(msg):
