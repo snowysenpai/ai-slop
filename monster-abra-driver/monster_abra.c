@@ -865,6 +865,12 @@ static int monster_register_keyboard_led(struct monster_abra_data *data)
     cdev->brightness_set_blocking = monster_led_set;
     /* Fn backlight keys change the level in the EC; tell userspace (OSD). */
     cdev->flags |= LED_BRIGHT_HW_CHANGED;
+    /*
+     * Don't let the LED core write LED_OFF when the driver unloads: after
+     * that the EC kept the keyboard dark even once new values were written,
+     * so every driver update left the backlight off.
+     */
+    cdev->flags |= LED_RETAIN_AT_SHUTDOWN;
 
     brightness = monster_initial_brightness(
         data,
