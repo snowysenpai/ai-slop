@@ -17,7 +17,7 @@ A small root daemon (`com.snowy.MonsterControlCenter` on the system bus) does ev
 - **Fans:** the [`fan-curve`](../fan-curve) service. The app only edits its presets and `/etc/monster-fancurve.json`
 - **Mode:** power-profiles / tuned-ppd. The app never reads `/sys/firmware/acpi/platform_profile` (see the main README for why)
 
-Only members of the `wheel` group may talk to the daemon.
+The daemon starts at boot and restores the saved keyboard brightness, colour and effect. A freshly loaded driver starts the keyboard at brightness 0, so the driver's `install.sh` restarts the daemon after reloading the module. Only members of the `wheel` group may talk to the daemon.
 
 Requires the [`monster_abra` driver](../monster-abra-driver), the [`fan-curve`](../fan-curve) service, `python3-gobject`, GTK 4 and `python3-dbus-next`.
 

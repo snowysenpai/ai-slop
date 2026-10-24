@@ -36,6 +36,9 @@ modprobe monster_abra
 systemctl try-restart upower 2>/dev/null || true
 systemctl try-restart tuned-ppd 2>/dev/null || true
 [ "$thermal_was_active" = active ] && systemctl start thermal-kbd 2>/dev/null || true
+# A freshly loaded driver starts with keyboard brightness 0; the control
+# center daemon restores the saved keyboard state.
+systemctl try-restart monster-control-center 2>/dev/null || true
 
 echo "==> Done: $(modinfo -F parm monster_abra)"
 echo "    Future kernels are handled by $PLUGIN"

@@ -51,8 +51,11 @@ chmod 755 /usr/local/bin/monster-control-center
 echo "==> Reloading"
 systemctl daemon-reload
 systemctl reload dbus 2>/dev/null || systemctl reload dbus-broker 2>/dev/null || true
-# Restart so the next D-Bus call starts the new daemon
-systemctl try-restart monster-control-center
+# The daemon owns the keyboard LED (including the Thermal effect), so it runs
+# from boot and restores the saved brightness/colour/effect; restart it so the
+# new version is live right away.
+systemctl enable monster-control-center
+systemctl restart monster-control-center
 gtk-update-icon-cache -q /usr/local/share/icons/hicolor 2>/dev/null || true
 update-desktop-database -q /usr/local/share/applications 2>/dev/null || true
 
