@@ -4,6 +4,8 @@ import asyncio
 import glob
 import json
 import os
+import select
+import threading
 import signal
 
 from dbus_next.aio import MessageBus
@@ -168,6 +170,7 @@ class MonsterControl(ServiceInterface):
         self.loop = asyncio.get_running_loop()
         self.effect_task = None
         self.has_persisted_state = False
+        self.save_handle = None
 
         self.state = self._detect_state()
         self._load_state()
@@ -419,6 +422,60 @@ class MonsterControl(ServiceInterface):
 
         self._start_effect(keyboard["effect"])
 
+    # ------------------------------------------------------------------
+    # Fn keyboard backlight keys
+    # ------------------------------------------------------------------
+    #
+    # The EC forgets the keyboard settings at every power-on (a fresh OS
+    # install starts at 0), so this daemon's state file is the source of
+    # truth, like the Windows Control Center. The Fn keys change the level in
+    # the EC directly; the driver reports that in brightness_hw_changed, and
+    # we copy it into the saved state so it survives a reboot.
+
+    def start_fn_watch(self):
+        thread = threading.Thread(target=self._fn_watch, daemon=True)
+        thread.start()
+
+    def _fn_watch(self):
+        path = f"{LED}/brightness_hw_changed"
+        while True:
+            try:
+                fd = os.open(path, os.O_RDONLY)
+            except OSError:
+                # driver not loaded (yet) or reloading
+                threading.Event().wait(5)
+                continue
+            try:
+                poller = select.poll()
+                poller.register(fd, select.POLLPRI | select.POLLERR)
+                try:
+                    os.read(fd, 16)  # sysfs poll: read once before waiting
+                except OSError:
+                    pass             # ENODATA until the first Fn press
+                while True:
+                    poller.poll()
+                    os.lseek(fd, 0, os.SEEK_SET)
+                    value = int(os.read(fd, 16).strip() or 0)
+                    self.loop.call_soon_threadsafe(self._fn_brightness_changed, value)
+            except (OSError, ValueError):
+                pass                 # driver went away; reopen
+            finally:
+                os.close(fd)
+
+    def _fn_brightness_changed(self, value):
+        self.state["keyboard"]["brightness"] = clamp(value, 0, 200)
+        # Several presses in a row: save once, 2 s after the last one
+        if self.save_handle is not None:
+            self.save_handle.cancel()
+        self.save_handle = self.loop.call_later(2.0, self._save_state_quietly)
+
+    def _save_state_quietly(self):
+        self.save_handle = None
+        try:
+            self._save_state()
+        except DBusError as exc:
+            print(f"WARNING: {exc.text}", flush=True)
+
     def shutdown(self):
         self._cancel_effect_task()
 
@@ -608,6 +665,7 @@ async def main():
     ).connect()
 
     interface = MonsterControl()
+    interface.start_fn_watch()
 
     bus.export(
         OBJECT_PATH,

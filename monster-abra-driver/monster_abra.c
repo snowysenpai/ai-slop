@@ -874,6 +874,16 @@ static int monster_register_keyboard_led(struct monster_abra_data *data)
         max_brightness
     );
 
+    /*
+     * The effective output registers read back as 0 after power-on even
+     * though the keyboard is lit: the EC starts at full brightness with its
+     * default turquoise (stored RGB 0,50,50). Trust the stored colour then,
+     * instead of reporting the keyboard as off.
+     */
+    if (!brightness && !out_r && !out_g && !out_b &&
+        (base_r || base_g || base_b))
+        brightness = max_brightness;
+
     cdev->brightness = brightness;
 
     ret = devm_led_classdev_multicolor_register(
