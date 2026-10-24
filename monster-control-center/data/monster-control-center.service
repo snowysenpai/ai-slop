@@ -1,0 +1,15 @@
+[Unit]
+Description=Monster Abra Control Center hardware daemon
+After=dbus.service
+
+[Service]
+Type=dbus
+BusName=com.snowy.MonsterControlCenter
+ExecStartPre=-/usr/sbin/modprobe monster_abra
+ExecStart=/usr/bin/python3 /usr/local/libexec/monster-control-center/monster_abra_daemon.py
+Restart=on-failure
+RestartSec=2
+# Fans are owned by the fan-curve service, which returns them to the EC itself.
+
+[Install]
+WantedBy=multi-user.target

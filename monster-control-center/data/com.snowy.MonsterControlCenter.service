@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=com.snowy.MonsterControlCenter
+Exec=/usr/bin/python3 /usr/local/libexec/monster-control-center/monster_abra_daemon.py
+User=root
+SystemdService=monster-control-center.service

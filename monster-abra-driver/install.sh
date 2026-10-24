@@ -26,13 +26,16 @@ echo "==> Building for $KVER"
 [ -e "$DEST/monster_abra.ko.xz" ] || { echo "build failed, see above"; exit 1; }
 
 echo "==> Reloading"
+# thermal-kbd writes the keyboard LED; pause it while the driver reloads,
+# but only bring it back if it was running before.
+thermal_was_active=$(systemctl is-active thermal-kbd 2>/dev/null || true)
 systemctl stop thermal-kbd 2>/dev/null || true
 modprobe -r monster_abra 2>/dev/null || true
 modprobe monster_abra
 # UPower and tuned-ppd only look for the LED / platform_profile at startup
 systemctl try-restart upower 2>/dev/null || true
 systemctl try-restart tuned-ppd 2>/dev/null || true
-systemctl start thermal-kbd 2>/dev/null || true
+[ "$thermal_was_active" = active ] && systemctl start thermal-kbd 2>/dev/null || true
 
 echo "==> Done: $(modinfo -F parm monster_abra)"
 echo "    Future kernels are handled by $PLUGIN"

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- Monster Control Center (unofficial) app icon: a fan in the app's green -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#151d26"/>
+      <stop offset="1" stop-color="#080b0f"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8dffa4"/>
+      <stop offset="1" stop-color="#2fd657"/>
+    </linearGradient>
+    <g id="b">
+      <path d="M128 128 C 116 96, 118 62, 146 44 C 170 30, 196 44, 188 70 C 180 94, 150 104, 128 128 Z"/>
+    </g>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)" stroke="#2a3540" stroke-width="4"/>
+  <circle cx="128" cy="128" r="86" fill="none" stroke="#58ff7c" stroke-opacity="0.18" stroke-width="10"/>
+  <g fill="url(#blade)">
+    <use href="#b"/>
+    <use href="#b" transform="rotate(90 128 128)"/>
+    <use href="#b" transform="rotate(180 128 128)"/>
+    <use href="#b" transform="rotate(270 128 128)"/>
+  </g>
+  <circle cx="128" cy="128" r="20" fill="#0d1117" stroke="#58ff7c" stroke-width="6"/>
+</svg>

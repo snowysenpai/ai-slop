@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Monster Control Center
+Comment=Performance modes, fan curves and keyboard lighting for the Monster Abra A5 V15.5
+Exec=monster-control-center
+Icon=monster-control-center
+Terminal=false
+Categories=Settings;System;HardwareSettings;
+Keywords=fan;keyboard;rgb;performance;monster;tongfang;
+StartupNotify=true
+StartupWMClass=com.snowy.MonsterControlCenter

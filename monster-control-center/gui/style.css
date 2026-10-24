@@ -1,0 +1,1039 @@
+* {
+    font-family: "Inter", "Cantarell", sans-serif;
+    outline: none;
+}
+
+window {
+    background: #080b0f;
+    color: #f7f9fb;
+}
+
+/* =========================================================
+ * ROOT
+ * ========================================================= */
+
+.app-root {
+    background: #080b0f;
+}
+
+.window-shell {
+    background: #080b0f;
+    border: 1px solid #202832;
+    border-radius: 14px;
+}
+
+/* =========================================================
+ * CUSTOM TITLEBAR
+ * ========================================================= */
+
+.titlebar {
+    min-height: 72px;
+    padding: 0 18px 0 22px;
+    background: #0d1117;
+    border-bottom: 1px solid #202832;
+}
+
+.logo-plate {
+    min-width: 142px;
+    min-height: 40px;
+    padding: 5px 10px;
+    border-radius: 9px;
+    background: #f3f5f7;
+}
+
+.brand-name {
+    font-size: 15px;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.brand-model {
+    font-size: 11px;
+    color: #707b89;
+}
+
+.driver-pill {
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(85, 255, 125, 0.08);
+    border: 1px solid rgba(85, 255, 125, 0.24);
+}
+
+.driver-dot {
+    min-width: 7px;
+    min-height: 7px;
+    border-radius: 99px;
+    background: #58ff7c;
+}
+
+.driver-text {
+    font-size: 11px;
+    font-weight: 700;
+    color: #79ff96;
+}
+
+.window-button {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    margin: 0 2px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    color: #788391;
+    box-shadow: none;
+}
+
+.window-button:hover {
+    background: #1a2028;
+    color: #ffffff;
+}
+
+.window-button.close:hover {
+    background: #ee4055;
+    color: #ffffff;
+}
+
+/* =========================================================
+ * SIDEBAR
+ * ========================================================= */
+
+.sidebar {
+    min-width: 226px;
+    padding: 26px 14px;
+    background: #0b0f14;
+    border-right: 1px solid #1c232c;
+}
+
+.sidebar-caption {
+    margin: 0 12px 12px 12px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    color: #465260;
+}
+
+.nav-button {
+    min-width: 190px;
+    min-height: 48px;
+    margin: 3px 0;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: #75808e;
+    box-shadow: none;
+}
+
+.nav-button:hover {
+    background: #111820;
+    color: #d7dde5;
+}
+
+.nav-button.active {
+    background: #151e26;
+    color: #ffffff;
+    border-left: 3px solid #58ff7c;
+}
+
+.nav-number {
+    min-width: 28px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #46515f;
+}
+
+.nav-button.active .nav-number {
+    color: #58ff7c;
+}
+
+.nav-label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* sidebar footer */
+
+.device-box {
+    padding: 14px;
+    margin-top: 20px;
+    border-radius: 12px;
+    background: #10161d;
+    border: 1px solid #1c252f;
+}
+
+.device-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #d9dee5;
+}
+
+.device-subtitle {
+    font-size: 10px;
+    color: #65717f;
+}
+
+/* =========================================================
+ * CONTENT
+ * ========================================================= */
+
+.content-scroll {
+    background: #080b0f;
+}
+
+.content {
+    padding: 34px 38px 42px 38px;
+}
+
+.eyebrow {
+    color: #58ff7c;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.7px;
+}
+
+.page-title {
+    margin-top: 3px;
+    color: #ffffff;
+    font-size: 31px;
+    font-weight: 800;
+}
+
+.page-subtitle {
+    margin-top: 2px;
+    margin-bottom: 20px;
+    color: #697585;
+    font-size: 12px;
+}
+
+/* =========================================================
+ * TELEMETRY
+ * ========================================================= */
+
+.telemetry-card {
+    min-height: 158px;
+    padding: 19px 20px;
+    border-radius: 16px;
+    background: #11171e;
+    border: 1px solid #202a34;
+}
+
+.telemetry-card:hover {
+    background: #131b23;
+    border-color: #2a3541;
+}
+
+.telemetry-icon {
+    font-size: 18px;
+    color: #58ff7c;
+}
+
+.telemetry-title {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: #667282;
+}
+
+.telemetry-value {
+    margin-top: 5px;
+    font-size: 31px;
+    font-weight: 850;
+    color: #ffffff;
+}
+
+.telemetry-status {
+    font-size: 10px;
+    font-weight: 700;
+    color: #58ff7c;
+}
+
+progressbar {
+    min-height: 4px;
+    margin-top: 10px;
+}
+
+progressbar trough {
+    min-height: 4px;
+    border: none;
+    border-radius: 10px;
+    background: #252e38;
+}
+
+progressbar progress {
+    min-height: 4px;
+    /* the default theme's negative margins made GTK warn "min width -2" */
+    margin: 0;
+    border: none;
+    border-radius: 10px;
+    background: #58ff7c;
+}
+
+/* =========================================================
+ * PANELS
+ * ========================================================= */
+
+.panel {
+    padding: 20px;
+    border-radius: 16px;
+    background: #10161d;
+    border: 1px solid #202933;
+}
+
+.panel-heading {
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 750;
+}
+
+.panel-description {
+    color: #687484;
+    font-size: 11px;
+}
+
+.state-row {
+    min-height: 42px;
+}
+
+.state-label {
+    color: #6f7b89;
+    font-size: 12px;
+}
+
+.state-value {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.green {
+    color: #58ff7c;
+}
+
+/* =========================================================
+ * PROFILE / MODE CARDS
+ * ========================================================= */
+
+.mode-card {
+    min-height: 126px;
+    padding: 17px;
+    border: 1px solid #222c37;
+    border-radius: 15px;
+    background: #111820;
+    box-shadow: none;
+}
+
+.mode-card:hover {
+    background: #151d26;
+    border-color: #35414e;
+}
+
+.mode-card.selected {
+    background: #10241a;
+    border-color: #3bbb59;
+}
+
+.mode-card-title {
+    font-size: 15px;
+    font-weight: 750;
+    color: #ffffff;
+}
+
+.mode-card-subtitle {
+    font-size: 11px;
+    color: #6c7887;
+}
+
+.mode-card.selected .mode-card-subtitle {
+    color: #83a98d;
+}
+
+.mode-card-state {
+    font-size: 10px;
+    font-weight: 800;
+    color: #58ff7c;
+}
+
+/* =========================================================
+ * COOLING
+ * ========================================================= */
+
+.cooling-button {
+    min-height: 47px;
+    border-radius: 10px;
+    background: #161d25;
+    border: 1px solid #26303b;
+    color: #8d99a7;
+    box-shadow: none;
+}
+
+.cooling-button:hover {
+    background: #1b242d;
+    color: #ffffff;
+}
+
+.cooling-button.selected {
+    background: #13271b;
+    border-color: #3cac59;
+    color: #64ff84;
+}
+
+.max-fan-button {
+    min-height: 47px;
+    border-radius: 10px;
+    background: #281519;
+    border: 1px solid #5c2831;
+    color: #ff7888;
+    font-weight: 700;
+    box-shadow: none;
+}
+
+.max-fan-button:hover {
+    background: #35191e;
+    border-color: #81404a;
+}
+
+/* =========================================================
+ * SCALE
+ * ========================================================= */
+
+scale {
+    min-height: 26px;
+}
+
+scale trough {
+    min-height: 7px;
+    border-radius: 20px;
+    border: none;
+    background: #232c36;
+}
+
+scale highlight {
+    min-height: 7px;
+    border-radius: 20px;
+    background: #58ff7c;
+}
+
+scale slider {
+    min-width: 17px;
+    min-height: 17px;
+    /* 17 + 2*3 border - 2*8 margin = 7px, the trough height: no negative size */
+    margin: -8px;
+    border: 3px solid #58ff7c;
+    border-radius: 99px;
+    background: #f8fafb;
+    box-shadow: none;
+}
+
+/* =========================================================
+ * KEYBOARD
+ * ========================================================= */
+
+.rgb-preview {
+    min-height: 115px;
+    border-radius: 15px;
+    background: #111820;
+    border: 1px solid #222c37;
+}
+
+.rgb-glow {
+    min-height: 10px;
+    border-radius: 999px;
+    background: #00ffff;
+}
+
+.small-info {
+    color: #5f6b79;
+    font-size: 10px;
+}
+
+/* =========================================================
+ * FOOTER / NOTICE
+ * ========================================================= */
+
+.notice {
+    padding: 12px 15px;
+    border-radius: 11px;
+    background: #0f171d;
+    border: 1px solid #1d2933;
+}
+
+.notice-text {
+    color: #667584;
+    font-size: 10px;
+}
+
+/* ===== V4 compact desktop layout ===== */
+
+.titlebar {
+    min-height: 54px;
+    padding: 0 16px;
+    background: #0b0f14;
+    border-bottom: 1px solid #1b232c;
+}
+
+.logo-plate {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    border-radius: 8px;
+    background: #58ff7c;
+}
+
+.brand-name {
+    font-size: 13px;
+    font-weight: 750;
+}
+
+.brand-model {
+    font-size: 10px;
+}
+
+.driver-pill {
+    padding: 5px 9px;
+    border: 0;
+    background: transparent;
+}
+
+.driver-dot {
+    min-width: 6px;
+    min-height: 6px;
+}
+
+.driver-text {
+    font-size: 10px;
+}
+
+.sidebar {
+    min-width: 185px;
+    padding: 20px 10px;
+}
+
+.nav-button {
+    min-width: 160px;
+    min-height: 42px;
+    border-radius: 9px;
+}
+
+.device-box {
+    padding: 11px;
+}
+
+.content {
+    padding: 28px 32px 36px 32px;
+}
+
+.page-title {
+    font-size: 27px;
+}
+
+.page-subtitle {
+    margin-bottom: 14px;
+}
+
+.telemetry-card {
+    min-height: 118px;
+    padding: 15px 17px;
+    border-radius: 13px;
+}
+
+.telemetry-value {
+    font-size: 26px;
+}
+
+.panel {
+    padding: 16px 18px;
+    border-radius: 13px;
+}
+
+progressbar {
+    margin-top: 6px;
+}
+
+.window-button {
+    min-width: 30px;
+    min-height: 30px;
+}
+
+.driver-dot {
+    min-width: 7px;
+    min-height: 7px;
+    border-radius: 999px;
+    background: #58ff7c;
+}
+
+.driver-pill {
+    min-height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background: rgba(88, 255, 124, 0.06);
+    border: 1px solid rgba(88, 255, 124, 0.14);
+}
+
+.driver-text {
+    font-size: 9px;
+    font-weight: 800;
+    color: #68f889;
+}
+
+/* RGB picker */
+
+colorbutton,
+colordialogbutton {
+    min-width: 90px;
+    min-height: 42px;
+    border-radius: 10px;
+    border: 1px solid #34404c;
+    background: #151c24;
+}
+
+colorbutton:hover,
+colordialogbutton:hover {
+    border-color: #58ff7c;
+    background: #19222b;
+}
+
+/* =========================================================
+ * KEYBOARD EFFECTS / LIGHTING V0.2
+ * ========================================================= */
+
+.keyboard-effect-value {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(88, 255, 124, 0.07);
+    border: 1px solid rgba(88, 255, 124, 0.18);
+    color: #68f889;
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: 0.7px;
+}
+
+.effect-button {
+    min-height: 66px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: #111820;
+    border: 1px solid #222c37;
+    box-shadow: none;
+}
+
+.effect-button:hover {
+    background: #151d26;
+    border-color: #35414e;
+}
+
+.effect-button.selected {
+    background: #10241a;
+    border-color: #3cac59;
+}
+
+.effect-title {
+    color: #eef2f6;
+    font-size: 12px;
+    font-weight: 750;
+}
+
+.effect-subtitle {
+    color: #687484;
+    font-size: 9px;
+}
+
+.effect-button.selected .effect-subtitle {
+    color: #82a98c;
+}
+
+.effect-state {
+    min-width: 14px;
+    color: #58ff7c;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+.effect-swatch {
+    min-width: 13px;
+    min-height: 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.effect-swatch.cyan {
+    background: #00ffff;
+}
+
+.effect-swatch.white {
+    background: #f6f8fb;
+}
+
+.effect-swatch.red {
+    background: #ff4d5e;
+}
+
+.effect-swatch.green {
+    background: #58ff7c;
+}
+
+.effect-swatch.blue {
+    background: #5596ff;
+}
+
+.effect-swatch.rainbow {
+    background: linear-gradient(90deg,
+        #ff4d5e 0%,
+        #ffd34d 24%,
+        #58ff7c 48%,
+        #55c7ff 72%,
+        #be6cff 100%);
+}
+
+.effect-swatch.manual {
+    background: linear-gradient(90deg,
+        #ff4d5e 0%,
+        #ff9d4d 30%,
+        #58ff7c 62%,
+        #be6cff 100%);
+}
+
+.keyboard-control-label {
+    color: #9aa5b2;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+colordialogbutton:disabled,
+colorbutton:disabled {
+    opacity: 0.42;
+    border-color: #252e38;
+    background: #10161d;
+}
+
+
+
+/* Breathing presets own their brightness curve in firmware. */
+scale:disabled trough {
+    background: #1b222a;
+}
+
+scale:disabled highlight {
+    background: #46515d;
+}
+
+scale:disabled slider {
+    border-color: #46515d;
+    background: #a4acb5;
+}
+
+/* =========================================================
+ * PRODUCT POLISH V0.4
+ * ========================================================= */
+
+.logo-plate {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    background: #0f151b;
+    border: 1px solid #24303a;
+}
+
+.driver-pill {
+    min-width: 116px;
+    min-height: 28px;
+    padding: 0 9px;
+}
+
+.driver-text {
+    min-width: 78px;
+}
+
+.window-button.close {
+    min-width: 34px;
+    min-height: 34px;
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.telemetry-details {
+    margin-top: 0;
+    color: #7a8795;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: 0.25px;
+}
+
+.telemetry-card {
+    min-height: 132px;
+}
+
+
+/* =========================================================
+ * TITLEBAR POLISH V0.5
+ * ========================================================= */
+
+/* The OEM PNG already contains transparency. Do not box it in. */
+.logo-plate {
+    min-width: 42px;
+    min-height: 42px;
+    padding: 4px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.logo-plate picture,
+.logo-plate image {
+    padding: 0;
+    margin: 0;
+    background: transparent;
+}
+
+.brand-name,
+.brand-model {
+    margin: 0;
+    padding: 0;
+}
+
+/* Fixed, compact status indicator; no stretching when state text changes. */
+.driver-pill {
+    min-width: 104px;
+    min-height: 30px;
+    padding: 0 10px;
+    margin: 0 2px 0 6px;
+    border-radius: 10px;
+    background: rgba(88, 255, 124, 0.045);
+    border: 1px solid rgba(88, 255, 124, 0.16);
+    box-shadow: none;
+}
+
+.driver-pill .driver-dot,
+.driver-dot {
+    min-width: 7px;
+    min-height: 7px;
+    border-radius: 999px;
+    background: #58ff7c;
+}
+
+.driver-text {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    font-size: 10px;
+    font-weight: 800;
+    color: #70f58e;
+}
+
+.driver-pill.offline {
+    background: rgba(132, 144, 158, 0.045);
+    border-color: rgba(132, 144, 158, 0.16);
+}
+
+.driver-pill.offline .driver-dot {
+    background: #788391;
+}
+
+.driver-pill.offline .driver-text {
+    color: #8d98a5;
+}
+
+.driver-pill.error {
+    background: rgba(255, 91, 107, 0.055);
+    border-color: rgba(255, 91, 107, 0.18);
+}
+
+.driver-pill.error .driver-dot {
+    background: #ff5b6b;
+}
+
+.driver-pill.error .driver-text {
+    color: #ff7d8a;
+}
+
+/* Window controls */
+.window-button.close {
+    min-width: 36px;
+    min-height: 36px;
+    font-size: 23px;
+    font-weight: 900;
+    padding-bottom: 2px;
+}
+
+
+/* =========================================================
+ * TITLEBAR LAYOUT V0.6
+ * Fixed left/right slots; only center space is flexible.
+ * ========================================================= */
+
+.titlebar {
+    min-height: 62px;
+    padding: 0 12px 0 14px;
+    background: #0b0f14;
+    border-bottom: 1px solid #1b232c;
+}
+
+.title-left {
+    min-width: 320px;
+    padding: 0;
+    margin: 0;
+}
+
+.title-right {
+    min-width: 226px;
+    padding: 0;
+    margin: 0;
+}
+
+.logo-plate {
+    min-width: 46px;
+    min-height: 46px;
+    padding: 4px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.logo-plate picture,
+.logo-plate image {
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.brand-wrap {
+    padding: 0;
+    margin: 0;
+}
+
+.brand-name {
+    padding: 0;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.brand-model {
+    padding: 0;
+    margin: 0;
+    font-size: 10px;
+}
+
+/* Stable backend badge: no expanding bar / no width jumps. */
+.driver-pill {
+    min-width: 92px;
+    min-height: 30px;
+    padding: 0 8px;
+    margin: 0;
+    border-radius: 10px;
+    background: rgba(88, 255, 124, 0.045);
+    border: 1px solid rgba(88, 255, 124, 0.16);
+    box-shadow: none;
+}
+
+.driver-dot {
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 9px;
+    font-weight: 900;
+    color: #58ff7c;
+    background: transparent;
+}
+
+.driver-text {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 9px;
+    font-weight: 800;
+    color: #70f58e;
+}
+
+.driver-pill.offline {
+    background: rgba(132, 144, 158, 0.045);
+    border-color: rgba(132, 144, 158, 0.16);
+}
+
+.driver-pill.offline .driver-dot,
+.driver-pill.offline .driver-text {
+    color: #8d98a5;
+}
+
+.driver-pill.error {
+    background: rgba(255, 91, 107, 0.055);
+    border-color: rgba(255, 91, 107, 0.18);
+}
+
+.driver-pill.error .driver-dot,
+.driver-pill.error .driver-text {
+    color: #ff7d8a;
+}
+
+.window-button {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+    margin: 0;
+    font-size: 17px;
+}
+
+.window-button.close {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0 0 2px 0;
+    font-size: 26px;
+    font-weight: 900;
+}
+
+/* =========================================================
+ * COOLING v2: fan presets, curve editor, mode badge
+ * ========================================================= */
+
+.mode-badge {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #13271b;
+    border: 1px solid #2f7a44;
+    color: #64ff84;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1px;
+}
+
+.max-fan-button.selected {
+    background: #3a161c;
+    border-color: #ee4055;
+    color: #ffffff;
+}
+
+.small-button {
+    min-height: 30px;
+    padding: 0 16px;
+    font-size: 10px;
+    font-weight: 800;
+}
+
+/* Thermal keyboard effect: cool blue -> hot red */
+.effect-swatch.thermal {
+    background: linear-gradient(0deg,
+        #3c78ff 0%,
+        #00c8ff 25%,
+        #3cff60 50%,
+        #ffdc00 75%,
+        #ff2a2a 100%);
+}
+
+/* Office-only controls while Gaming mode is active */
+.inactive-panel {
+    opacity: 0.55;
+}
+
+.mode-card-details {
+    margin-top: 6px;
+    font-size: 11px;
+    color: #83a98d;
+}
