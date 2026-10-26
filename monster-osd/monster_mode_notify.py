@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Monster OSD'leri: fan tuşu modu ve Fn klavye ışığı göstergesi.
+"""Monster OSD'leri: fan tuşu modu, Fn klavye ışığı ve Windows tuşu kilidi.
 
 - Modu EC kendisi değiştiriyor (0xA0 ofis <-> 0x20 oyun); odm_profile
   saniyede bir okunur, değişince ortada OSD gösterilir.
 - Fn ile klavye ışığı değişince sürücü brightness_hw_changed'i günceller;
   poll() ile anında yakalanıp KDE'nin klavye parlaklığı OSD'si gösterilir.
+- Windows tuşu kilidi değişince (uygulamadan ya da Fn kısayolundan) sürücü
+  super_key_lock'u bildirir; aynı poll() döngüsünde yakalanır.
 Root gerekmez.
 """
 
@@ -16,6 +18,7 @@ import time
 
 PATTERN = "/sys/bus/wmi/devices/ABBC0F6F-*/control/odm_profile"
 KBD_LED = "/sys/class/leds/monster:rgb:kbd_backlight"
+SUPER_KEY_PATTERN = "/sys/bus/wmi/devices/ABBC0F6F-*/control/super_key_lock"
 
 MODES = {
     "power_save": ("Ofis modu", "🤫 Sessiz ve serin", "battery-profile-powersave"),
@@ -35,16 +38,20 @@ def read_profile():
     return None  # sürücü yüklü değil ya da yeniden yükleniyor
 
 
-def osd(profile):
+def show_osd(icon, text):
     """Ekranın ortasında, ses göstergesi gibi KDE OSD'si göster."""
-    title, _, icon = MODES.get(profile, ("Bilinmeyen mod", profile, "dialog-question"))
     cmd = ["gdbus", "call", "--session", "--dest", "org.kde.plasmashell",
            "--object-path", "/org/kde/osdService",
-           "--method", "org.kde.osdService.showText", icon, title]
+           "--method", "org.kde.osdService.showText", icon, text]
     try:
         return subprocess.run(cmd, capture_output=True, timeout=5).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
         return False
+
+
+def osd(profile):
+    title, _, icon = MODES.get(profile, ("Bilinmeyen mod", profile, "dialog-question"))
+    return show_osd(icon, title)
 
 
 def notify(profile, replace_id):
@@ -73,67 +80,81 @@ def kbd_osd(percent):
         pass
 
 
-class KbdWatch:
-    """brightness_hw_changed'i poll() ile izler; sürücü yeniden yüklenince yeniden açar."""
+class SysfsWatch:
+    """A sysfs attribute the driver sysfs_notify()s; reopened if the driver reloads."""
 
-    def __init__(self):
+    def __init__(self, pattern, on_change):
+        self.pattern = pattern
+        self.on_change = on_change
         self.fd = None
-        self.max = 0
-        self.poller = select.poll()
-
-    def _read(self):
-        os.lseek(self.fd, 0, os.SEEK_SET)
-        return int(os.read(self.fd, 16).strip() or 0)
 
     def ensure_open(self):
         if self.fd is not None:
             return True
-        try:
-            with open(os.path.join(KBD_LED, "max_brightness")) as f:
-                self.max = int(f.read()) or 1
-            self.fd = os.open(os.path.join(KBD_LED, "brightness_hw_changed"), os.O_RDONLY)
-            try:
-                self._read()  # sysfs poll: önce bir kez okumak gerekiyor
-            except OSError:
-                pass  # henüz hiç değişmediyse ENODATA döner, sorun değil
-            self.poller.register(self.fd, select.POLLPRI | select.POLLERR)
-            return True
-        except OSError:
-            self.close()
+        paths = glob.glob(self.pattern)
+        if not paths:
             return False
+        try:
+            self.fd = os.open(paths[0], os.O_RDONLY)
+        except OSError:
+            return False
+        try:
+            self._read()  # sysfs poll: read once before waiting
+        except OSError:
+            pass          # brightness_hw_changed: ENODATA until the first change
+        return True
+
+    def _read(self):
+        os.lseek(self.fd, 0, os.SEEK_SET)
+        return os.read(self.fd, 64).decode().strip()
+
+    def changed(self):
+        try:
+            self.on_change(self._read())
+        except (OSError, ValueError):
+            self.close()  # driver went away; reopen later
 
     def close(self):
         if self.fd is not None:
-            try:
-                self.poller.unregister(self.fd)
-            except (KeyError, ValueError):
-                pass
             os.close(self.fd)
         self.fd = None
 
-    def wait(self, timeout_ms):
-        """timeout_ms kadar bekle; parlaklık donanımda değiştiyse yüzdesini döndür."""
-        if not self.ensure_open():
-            time.sleep(timeout_ms / 1000)
-            return None
-        if not self.poller.poll(timeout_ms):
-            return None
-        try:
-            return round(self._read() * 100 / self.max)
-        except OSError:
-            self.close()  # sürücü kaldırıldı, sonra yeniden aç
-            return None
+
+def kbd_changed(value):
+    with open(os.path.join(KBD_LED, "max_brightness")) as f:
+        maximum = int(f.read()) or 1
+    kbd_osd(round(int(value) * 100 / maximum))
+
+
+def super_key_changed(value):
+    if value == "1":
+        show_osd("object-locked", "Windows tuşu kilitli")
+    elif value == "0":
+        show_osd("object-unlocked", "Windows tuşu açık")
 
 
 def main():
     last = read_profile()
     replace_id = None
-    kbd = KbdWatch()
+    watches = [
+        SysfsWatch(os.path.join(KBD_LED, "brightness_hw_changed"), kbd_changed),
+        SysfsWatch(SUPER_KEY_PATTERN, super_key_changed),
+    ]
     next_profile_check = time.monotonic() + 1
     while True:
-        percent = kbd.wait(max(0, int((next_profile_check - time.monotonic()) * 1000)))
-        if percent is not None:
-            kbd_osd(percent)
+        timeout_ms = max(0, int((next_profile_check - time.monotonic()) * 1000))
+        poller = select.poll()
+        by_fd = {}
+        for watch in watches:
+            if watch.ensure_open():
+                poller.register(watch.fd, select.POLLPRI | select.POLLERR)
+                by_fd[watch.fd] = watch
+        if by_fd:
+            for fd, _ in poller.poll(timeout_ms):
+                by_fd[fd].changed()
+        else:
+            time.sleep(timeout_ms / 1000)
+
         if time.monotonic() < next_profile_check:
             continue
         next_profile_check = time.monotonic() + 1

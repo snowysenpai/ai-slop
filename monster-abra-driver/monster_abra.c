@@ -1464,6 +1464,10 @@ out:
     mutex_unlock(&data->lock);
     mutex_unlock(&data->control_lock);
 
+    /* Let poll()ing userspace (the OSD) know; the EC may not send an event */
+    if (!ret)
+        sysfs_notify(&dev->kobj, "control", "super_key_lock");
+
     return ret ? ret : count;
 }
 
@@ -1874,6 +1878,9 @@ static struct wmi_driver monster_wmi_driver = {
  * arrive on a separate Uniwill WMI GUID. For now we only log them so the
  * event codes of this model can be mapped.
  */
+#define UNIWILL_OSD_SUPER_KEY_DISABLE        0x40
+#define UNIWILL_OSD_SUPER_KEY_ENABLE         0x41
+#define UNIWILL_OSD_SUPER_KEY_STATE_CHANGED  0xA5
 #define UNIWILL_OSD_KB_LED_LEVEL0  0x3B
 #define UNIWILL_OSD_KB_LED_LEVEL4  0x3F
 #define KB_LED_LEVELS              4
@@ -1901,6 +1908,15 @@ static void monster_kbd_level_changed(unsigned int level)
     mutex_unlock(&monster_active_lock);
 }
 
+/* The Fn hotkey toggled the Windows key lock inside the EC */
+static void monster_super_key_changed(void)
+{
+    mutex_lock(&monster_active_lock);
+    if (monster_active)
+        sysfs_notify(&monster_active->wdev->dev.kobj, "control", "super_key_lock");
+    mutex_unlock(&monster_active_lock);
+}
+
 static void monster_events_notify(struct wmi_device *wdev,
                                   union acpi_object *obj)
 {
@@ -1912,6 +1928,13 @@ static void monster_events_notify(struct wmi_device *wdev,
         if (event >= UNIWILL_OSD_KB_LED_LEVEL0 &&
             event <= UNIWILL_OSD_KB_LED_LEVEL4) {
             monster_kbd_level_changed(event - UNIWILL_OSD_KB_LED_LEVEL0);
+            return;
+        }
+
+        if (event == UNIWILL_OSD_SUPER_KEY_DISABLE ||
+            event == UNIWILL_OSD_SUPER_KEY_ENABLE ||
+            event == UNIWILL_OSD_SUPER_KEY_STATE_CHANGED) {
+            monster_super_key_changed();
             return;
         }
 
