@@ -22,6 +22,7 @@ Path: `/sys/bus/wmi/devices/ABBC0F6F-8EA1-11D1-00A0-C90629100000-*/control/`
 | `fan1_level`, `fan2_level` | `80`-`200`, used in `manual` mode |
 | `odm_profile` | `power_save` (Office, `0xA0`), `gaming` (Gaming, `0x20`), `enthusiast` (`0x00`), `overboost` (`0x10`) |
 | `kbd_effect` | `static`, `breathing1`-`breathing4`, `rainbow` |
+| `super_key_lock` | `1` = Windows/Super key disabled, `0` = enabled. Only shown if the EC supports it |
 
 The driver always returns fan control to the EC (automatic) when it unloads.
 

@@ -1399,6 +1399,76 @@ static ssize_t kbd_effect_store(struct device *dev,
 
 static DEVICE_ATTR_RW(kbd_effect);
 
+/* super_key_lock --------------------------------------------------- */
+
+/*
+ * Windows (super) key lock, as in the mainline uniwill-laptop driver:
+ *   0x0765 bit 5  SUPPORT_1: feature present
+ *   0x0768 bit 0  SWITCH_STATUS: 1 = locked
+ *   0x0767 bit 0  TRIGGER: writing 1 toggles the lock (the EC can only toggle)
+ */
+#define EC_SUPPORT_1            0x0765
+#define SUPER_KEY_SUPPORT_BIT   BIT(5)
+#define EC_SWITCH_STATUS        0x0768
+#define SUPER_KEY_LOCKED_BIT    BIT(0)
+#define TRIGGER_SUPER_KEY_BIT   BIT(0)
+
+static ssize_t super_key_lock_show(struct device *dev,
+                                   struct device_attribute *attr,
+                                   char *buf)
+{
+    struct monster_abra_data *data = dev_get_drvdata(dev);
+    u8 status;
+    int ret;
+
+    if (!data)
+        return -ENODEV;
+
+    ret = monster_ec_read(data, EC_SWITCH_STATUS, &status);
+    if (ret)
+        return ret;
+
+    return sysfs_emit(buf, "%d\n", !!(status & SUPER_KEY_LOCKED_BIT));
+}
+
+static ssize_t super_key_lock_store(struct device *dev,
+                                    struct device_attribute *attr,
+                                    const char *buf,
+                                    size_t count)
+{
+    struct monster_abra_data *data = dev_get_drvdata(dev);
+    u8 status, trigger;
+    bool lock;
+    int ret;
+
+    if (!data)
+        return -ENODEV;
+
+    ret = kstrtobool(buf, &lock);
+    if (ret)
+        return ret;
+
+    mutex_lock(&data->control_lock);
+    mutex_lock(&data->lock);
+
+    ret = __monster_ec_read(data, EC_SWITCH_STATUS, &status);
+    if (ret || lock == !!(status & SUPER_KEY_LOCKED_BIT))
+        goto out;   /* error, or already in the requested state */
+
+    ret = __monster_ec_read(data, EC_RGB_TRIGGER, &trigger);
+    if (!ret)
+        ret = __monster_ec_write(data, EC_RGB_TRIGGER,
+                                 trigger | TRIGGER_SUPER_KEY_BIT);
+
+out:
+    mutex_unlock(&data->lock);
+    mutex_unlock(&data->control_lock);
+
+    return ret ? ret : count;
+}
+
+static DEVICE_ATTR_RW(super_key_lock);
+
 
 /* control group ---------------------------------------------------- */
 
@@ -1408,12 +1478,28 @@ static struct attribute *monster_control_attrs[] = {
     &dev_attr_fan2_level.attr,
     &dev_attr_odm_profile.attr,
     &dev_attr_kbd_effect.attr,
+    &dev_attr_super_key_lock.attr,
     NULL,
 };
+
+static umode_t monster_control_is_visible(struct kobject *kobj,
+                                          struct attribute *attr, int n)
+{
+    struct monster_abra_data *data = dev_get_drvdata(kobj_to_dev(kobj));
+    u8 support;
+
+    if (attr == &dev_attr_super_key_lock.attr &&
+        (!data || monster_ec_read(data, EC_SUPPORT_1, &support) ||
+         !(support & SUPER_KEY_SUPPORT_BIT)))
+        return 0;
+
+    return attr->mode;
+}
 
 static const struct attribute_group monster_control_group = {
     .name = "control",
     .attrs = monster_control_attrs,
+    .is_visible = monster_control_is_visible,
 };
 
 

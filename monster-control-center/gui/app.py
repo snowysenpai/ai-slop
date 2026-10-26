@@ -1603,6 +1603,43 @@ class MonsterWindow(Gtk.ApplicationWindow):
         )
         self.updating_ui = was_updating
 
+        # Windows (super) key lock
+        superkey = Gtk.Box(
+            orientation=Gtk.Orientation.HORIZONTAL,
+            spacing=12,
+        )
+        superkey.add_css_class("panel")
+
+        sk_labels = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=3,
+        )
+        sk_labels.set_hexpand(True)
+
+        sk_title = Gtk.Label(label="Windows key lock")
+        sk_title.set_xalign(0)
+        sk_title.add_css_class("panel-heading")
+
+        sk_desc = Gtk.Label(
+            label="Disable the Windows/Super key, e.g. while gaming. Handled by the EC."
+        )
+        sk_desc.set_xalign(0)
+        sk_desc.set_wrap(True)
+        sk_desc.add_css_class("panel-description")
+
+        sk_labels.append(sk_title)
+        sk_labels.append(sk_desc)
+
+        self.super_key_switch = Gtk.Switch()
+        self.super_key_switch.set_valign(Gtk.Align.CENTER)
+        self.super_key_switch.connect("state-set", self.on_super_key_lock)
+
+        superkey.append(sk_labels)
+        superkey.append(self.super_key_switch)
+
+        self.super_key_panel = superkey
+        box.append(superkey)
+
         self.stack.add_named(page, "keyboard")
 
     # =========================================================
@@ -1831,6 +1868,17 @@ class MonsterWindow(Gtk.ApplicationWindow):
                 self.keyboard_color,
             )
             GLib.timeout_add(120, self.refresh_once)
+
+
+    def on_super_key_lock(self, switch, locked):
+
+        if self.updating_ui:
+            return False
+
+        if not self.backend_call("SetSuperKeyLock", "(b)", (locked,)):
+            return True   # keep the switch where it was
+        GLib.timeout_add(300, self.refresh_once)
+        return False
 
 
     def update_keyboard_preview(self, color):
@@ -2201,6 +2249,11 @@ class MonsterWindow(Gtk.ApplicationWindow):
             self.update_keyboard_ui(effect, color)
         except Exception:
             pass
+
+        super_key = self.backend_query("GetSuperKeyLock", -1)
+        self.super_key_panel.set_visible(super_key in (0, 1))
+        if super_key in (0, 1):
+            self.super_key_switch.set_active(bool(super_key))
 
         if self.backend is not None:
             self.set_backend_status("connected")

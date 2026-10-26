@@ -8,8 +8,9 @@ import select
 import threading
 import signal
 
+from dbus_next import Message
 from dbus_next.aio import MessageBus
-from dbus_next.constants import BusType
+from dbus_next.constants import BusType, MessageType
 from dbus_next.errors import DBusError
 from dbus_next.service import ServiceInterface, method
 
@@ -476,6 +477,53 @@ class MonsterControl(ServiceInterface):
         except DBusError as exc:
             print(f"WARNING: {exc.text}", flush=True)
 
+    # ------------------------------------------------------------------
+    # Lid open / resume
+    # ------------------------------------------------------------------
+    #
+    # KDE turns the keyboard backlight off (through UPower) when the lid
+    # closes or the machine sleeps, but doesn't always bring it back. Once the
+    # lid is open again, restore the saved brightness if it was left at 0.
+
+    async def watch_login1(self, bus):
+        await bus.call(Message(
+            destination="org.freedesktop.DBus",
+            path="/org/freedesktop/DBus",
+            interface="org.freedesktop.DBus",
+            member="AddMatch",
+            signature="s",
+            body=["type='signal',sender='org.freedesktop.login1',"
+                  "path='/org/freedesktop/login1'"],
+        ))
+        bus.add_message_handler(self._on_login1)
+
+    def _on_login1(self, msg):
+        if msg.message_type != MessageType.SIGNAL:
+            return
+        woke = msg.member == "PrepareForSleep" and msg.body == [False]
+        lid_opened = (
+            msg.member == "PropertiesChanged"
+            and len(msg.body) >= 2
+            and "LidClosed" in msg.body[1]
+            and msg.body[1]["LidClosed"].value is False
+        )
+        if woke or lid_opened:
+            # give KDE time to do (or not do) its own restore first
+            self.loop.call_later(3.0, self._restore_brightness_if_dark)
+
+    def _restore_brightness_if_dark(self):
+        try:
+            current = int(read_text(f"{LED}/brightness", "0"))
+        except ValueError:
+            return
+        saved = self.state["keyboard"]["brightness"]
+        if current == 0 and saved > 0:
+            try:
+                write_text(f"{LED}/brightness", saved)
+                print(f"keyboard brightness restored to {saved} after wake/lid open", flush=True)
+            except DBusError as exc:
+                print(f"WARNING: {exc.text}", flush=True)
+
     def shutdown(self):
         self._cancel_effect_task()
 
@@ -570,6 +618,17 @@ class MonsterControl(ServiceInterface):
             profile,
         )
 
+        return True
+
+    @method()
+    def GetSuperKeyLock(self) -> "i":
+        """1 = Windows key locked, 0 = unlocked, -1 = not supported."""
+        value = read_text(f"{CONTROL}/super_key_lock", "")
+        return int(value) if value in ("0", "1") else -1
+
+    @method()
+    def SetSuperKeyLock(self, locked: "b") -> "b":
+        write_text(f"{CONTROL}/super_key_lock", 1 if locked else 0)
         return True
 
     @method()
@@ -673,6 +732,7 @@ async def main():
     )
 
     await bus.request_name(BUS_NAME)
+    await interface.watch_login1(bus)
 
     print(
         "monster-abra-daemon ready",
