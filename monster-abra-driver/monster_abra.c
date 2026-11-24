@@ -20,6 +20,7 @@
 #include <linux/platform_profile.h>
 #include <linux/devm-helpers.h>
 #include <linux/workqueue.h>
+#include <linux/spinlock.h>
 #include <linux/debugfs.h>
 #include <linux/seq_file.h>
 #include <dt-bindings/leds/common.h>
@@ -116,6 +117,16 @@ struct monster_abra_data {
     struct device *ppdev;
     struct delayed_work profile_work;
     u8 profile_bits;
+
+    /*
+     * Last mode bits (EC 0x0751 & 0xB0) read from the EC, so odm_profile can
+     * be served from memory: the OSD, fan-curve and the panel widget all poll
+     * it, and every EC read costs ~60 ms of AML plus EC interrupts.
+     */
+    spinlock_t mode_lock;
+    unsigned long mode_seen;
+    u8 mode_bits;
+    bool mode_valid;
 
 
     /*
@@ -1093,6 +1104,32 @@ static int monster_fan_max(struct monster_abra_data *data)
 }
 
 
+#define MONSTER_MODE_CACHE_MS    3000   /* a bit more than the 2 s poll */
+
+static void monster_mode_cache_store(struct monster_abra_data *data, u8 bits)
+{
+    spin_lock(&data->mode_lock);
+    data->mode_bits = bits;
+    data->mode_seen = jiffies;
+    data->mode_valid = true;
+    spin_unlock(&data->mode_lock);
+}
+
+static bool monster_mode_cache_get(struct monster_abra_data *data, u8 *bits)
+{
+    bool fresh;
+
+    spin_lock(&data->mode_lock);
+    fresh = data->mode_valid &&
+            !time_after(jiffies, data->mode_seen +
+                                 msecs_to_jiffies(MONSTER_MODE_CACHE_MS));
+    if (fresh)
+        *bits = data->mode_bits;
+    spin_unlock(&data->mode_lock);
+
+    return fresh;
+}
+
 static int monster_profile_set(struct monster_abra_data *data,
                                const char *profile)
 {
@@ -1125,6 +1162,9 @@ static int monster_profile_set(struct monster_abra_data *data,
         mutex_lock(&data->lock);
         ret = __monster_ec_write(data, 0x0751, mode);
         mutex_unlock(&data->lock);
+
+        if (!ret)
+            monster_mode_cache_store(data, bits);
     }
 
     mutex_unlock(&data->control_lock);
@@ -1300,17 +1340,23 @@ static ssize_t odm_profile_show(struct device *dev,
         return -ENODEV;
 
     /*
+     * Fresh value from the 2 s profile poll (or a recent write): no EC
+     * access. Otherwise read the EC.
+     *
      * control_lock serializes high-level operations.
      * monster_ec_read() manages the low-level EC mutex itself.
      */
-    mutex_lock(&data->control_lock);
-    ret = monster_ec_read(data, 0x0751, &mode);
-    mutex_unlock(&data->control_lock);
+    if (!monster_mode_cache_get(data, &bits)) {
+        mutex_lock(&data->control_lock);
+        ret = monster_ec_read(data, 0x0751, &mode);
+        mutex_unlock(&data->control_lock);
 
-    if (ret)
-        return ret;
+        if (ret)
+            return ret;
 
-    bits = mode & 0xB0;
+        bits = mode & 0xB0;
+        monster_mode_cache_store(data, bits);
+    }
 
     switch (bits) {
     case 0xA0:
@@ -1556,6 +1602,7 @@ static int monster_profile_bits(struct monster_abra_data *data, u8 *bits)
         return ret;
 
     *bits = mode & MONSTER_PROFILE_MASK;
+    monster_mode_cache_store(data, *bits);
     return 0;
 }
 
@@ -1800,6 +1847,7 @@ static int monster_probe(struct wmi_device *wdev,
     data->wdev = wdev;
     mutex_init(&data->lock);
     mutex_init(&data->cache_lock);
+    spin_lock_init(&data->mode_lock);
 
     dev_set_drvdata(&wdev->dev, data);
 

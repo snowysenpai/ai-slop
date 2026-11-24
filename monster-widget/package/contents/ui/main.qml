@@ -1,7 +1,11 @@
 // Monster Abra panel widget: temperatures, fans and Office/Gaming mode.
-// Reads the monster_abra driver's hwmon (cached in the driver, so polling is
-// cheap) and switches modes through power-profiles (tuned-ppd), which needs
-// no root and keeps KDE's own power profile selector in sync.
+// Reads the monster_abra driver's hwmon and switches modes through
+// power-profiles (tuned-ppd), which needs no root and keeps KDE's own power
+// profile selector in sync.
+//
+// Every sensor read is a slow EC round trip (~60 ms, fan RPM takes two), so
+// the panel only reads what it shows: the CPU temperature, every 5 s. The GPU
+// temperature and the fans are read only while the popup is open (every 2 s).
 
 import QtQuick
 import QtQuick.Layouts
@@ -25,15 +29,25 @@ PlasmoidItem {
     property string gamingFan: ""
     readonly property string fanStateDir: "/var/lib/monster-fancurve"
 
-    readonly property string readCmd:
-        "for h in /sys/class/hwmon/hwmon*; do " +
-        "[ \"$(cat $h/name)\" = monster_abra ] && " +
-        "cat $h/temp1_input $h/temp2_input $h/fan1_input $h/fan2_input; done; " +
+    // Shell fragments; each prints key=value lines that parse() understands
+    readonly property string findHwmon:
+        "H=$(for h in /sys/class/hwmon/hwmon*; do " +
+        "[ \"$(cat $h/name)\" = monster_abra ] && echo $h; done); "
+    readonly property string readMode:
         // Not /sys/firmware/acpi/platform_profile: tuned-ppd ignores fan-button
         // changes that arrive while anyone has that file open.
         "echo profile=$(cat /sys/bus/wmi/devices/ABBC0F6F-*/control/odm_profile 2>/dev/null); " +
         "echo office=$(cat /var/lib/monster-fancurve/office 2>/dev/null); " +
         "echo gaming=$(cat /var/lib/monster-fancurve/gaming 2>/dev/null)"
+    readonly property string liteCmd:
+        findHwmon + "echo cpu=$(cat $H/temp1_input 2>/dev/null); " + readMode
+    readonly property string fullCmd:
+        findHwmon +
+        "echo cpu=$(cat $H/temp1_input 2>/dev/null); " +
+        "echo gpu=$(cat $H/temp2_input 2>/dev/null); " +
+        "echo fan1=$(cat $H/fan1_input 2>/dev/null); " +
+        "echo fan2=$(cat $H/fan2_input 2>/dev/null); " + readMode
+    readonly property string readCmd: expanded ? fullCmd : liteCmd
 
     function setProfileCmd(ppdProfile) {
         return "gdbus call --system --dest net.hadess.PowerProfiles " +
@@ -53,25 +67,32 @@ PlasmoidItem {
     function modeName() { return gaming ? "Oyun modu" : "Ofis modu" }
 
     function parse(stdout) {
-        const lines = stdout.trim().split("\n")
-        const values = []
-        for (const line of lines) {
-            if (line.startsWith("profile="))
-                profile = line.substring(8)
-            else if (line.startsWith("office="))
-                officeFan = line.substring(7)
-            else if (line.startsWith("gaming="))
-                gamingFan = line.substring(7)
-            else
-                values.push(parseInt(line))
+        const values = {}
+        for (const line of stdout.trim().split("\n")) {
+            const i = line.indexOf("=")
+            if (i > 0)
+                values[line.substring(0, i)] = line.substring(i + 1)
         }
-        if (values.length >= 4) {
-            cpuTemp = values[0] / 1000
-            gpuTemp = values[1] / 1000
-            fan1 = values[2]
-            fan2 = values[3]
-        } else {
+
+        profile = values.profile || ""
+        officeFan = values.office || ""
+        gamingFan = values.gaming || ""
+
+        const cpu = parseInt(values.cpu)
+        if (isNaN(cpu)) {
+            // driver not loaded (or reloading)
             cpuTemp = NaN; gpuTemp = NaN; fan1 = -1; fan2 = -1
+            return
+        }
+        cpuTemp = cpu / 1000
+        // GPU and fans only come with the full read (popup open)
+        if (values.gpu !== undefined) {
+            const gpu = parseInt(values.gpu)
+            gpuTemp = isNaN(gpu) ? NaN : gpu / 1000
+            const f1 = parseInt(values.fan1)
+            const f2 = parseInt(values.fan2)
+            fan1 = isNaN(f1) ? -1 : f1
+            fan2 = isNaN(f2) ? -1 : f2
         }
     }
 
@@ -80,7 +101,8 @@ PlasmoidItem {
         engine: "executable"
         connectedSources: []
         onNewData: (sourceName, data) => {
-            if (sourceName === root.readCmd)
+            // either variant: the popup may have opened or closed meanwhile
+            if (sourceName === root.liteCmd || sourceName === root.fullCmd)
                 root.parse(data["stdout"] || "")
             disconnectSource(sourceName)
         }
@@ -92,13 +114,16 @@ PlasmoidItem {
 
     Timer {
         id: poll
-        // Visible popup: refresh faster. The driver caches values for 1 s.
-        interval: root.expanded ? 1000 : 3000
+        // Panel: CPU temperature and mode only. Popup open: everything, faster.
+        interval: root.expanded ? 2000 : 5000
         running: true
         repeat: true
         triggeredOnStart: true
         onTriggered: executable.run(root.readCmd)
     }
+
+    // Opening the popup: show fresh GPU/fan values right away
+    onExpandedChanged: poll.restart()
 
     function switchMode(toGaming) {
         executable.run(setProfileCmd(toGaming ? "performance" : "power-saver"))
@@ -117,10 +142,10 @@ PlasmoidItem {
     }
 
     toolTipMainText: driverMissing ? "Monster Abra" : modeName()
+    // GPU and fans are only read while the popup is open (see top of file)
     toolTipSubText: driverMissing
         ? "monster_abra sürücüsü bulunamadı"
-        : "CPU " + tempText(cpuTemp) + "  ·  GPU " + tempText(gpuTemp) +
-          "\nFan " + fanText(fan1) + "  ·  " + fanText(fan2)
+        : "CPU " + tempText(cpuTemp)
 
     compactRepresentation: MouseArea {
         Layout.minimumWidth: row.implicitWidth
