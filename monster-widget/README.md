@@ -29,7 +29,10 @@ Update after changes:
 
 ```bash
 kpackagetool6 -t Plasma/Applet -u package
+systemctl --user restart plasma-plasmashell
 ```
+
+The restart matters: Plasma keeps the old QML of an already loaded widget in memory, so without it the panel keeps running the previous version (the files on disk are updated, the widget is not). It only reloads the panel, open windows stay.
 
 Try it in a window without touching the panel:
 
