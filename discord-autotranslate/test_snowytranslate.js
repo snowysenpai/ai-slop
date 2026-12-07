@@ -139,5 +139,52 @@ const {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff} = Pl
     await assert.rejects(plugin.translate("hi", "tr"), /API key not valid/);
     assert.equal(plugin.db.usage.chars, 9);
 
+    // Azure: Google anahtarından önceliklidir, dil kodları iki yönde çevrilir
+    plugin.db = {myLang: "tr", contacts: {}, sent: {}, apiKey: "g", azureKey: "test-azure", azureRegion: "westeurope", azureLimit: 20};
+    reply = [{detectedLanguage: {language: "zh-Hans", score: 0.8}, translations: [{text: "Merhaba <0>", to: "tr"}]}];
+    const azure = await plugin.translate("Hello <@5>", "tr");
+    assert.deepEqual(azure, {text: "Merhaba <@5>", src: "zh-CN", confidence: 0.8});
+    assert.ok(sent.url.startsWith("https://api.cognitive.microsofttranslator.com/translate?"));
+    assert.ok(!sent.url.includes("test-azure") && !sent.url.includes("from="));
+    assert.equal(sent.options.headers["Ocp-Apim-Subscription-Key"], "test-azure");
+    assert.equal(sent.options.headers["Ocp-Apim-Subscription-Region"], "westeurope");
+    assert.deepEqual(JSON.parse(sent.options.body), [{Text: "Hello <0>"}]);
+    assert.equal(plugin.db.azureUsage.chars, 9);
+    await plugin.translate("hi", "iw", "zh-TW");
+    const query = new URL(sent.url).searchParams;
+    assert.deepEqual([query.get("to"), query.get("from")], ["he", "zh-Hant"]);
+    sent = undefined;
+    await assert.rejects(plugin.translate("this is far too long", "tr"), {status: "limit"});
+    assert.equal(sent, undefined);
+    reply = {error: {code: 401000, message: "Invalid credentials."}};
+    await assert.rejects(plugin.translate("hi", "tr"), /Invalid credentials/);
+    assert.equal(plugin.db.azureUsage.chars, 11);
+
+    // Gemini: yalnızca giden çeviride, anahtar başlıkta, korunan parçalar geri gelir
+    plugin.db = {myLang: "tr", contacts: {}, sent: {}, geminiKey: "test-gemini"};
+    reply = {candidates: [{finishReason: "STOP", content: {parts: [{text: "楽しんでね <0>\n"}]}}]};
+    const gemini = await plugin.translateOutgoing("İyi eğlenceler <@5>", "ja", "samimi");
+    assert.equal(gemini.text, "楽しんでね <@5>");
+    assert.ok(sent.url.endsWith("/models/gemini-3.5-flash-lite:generateContent"));
+    assert.equal(sent.options.headers["x-goog-api-key"], "test-gemini");
+    const body = JSON.parse(sent.options.body);
+    assert.equal(body.contents[0].parts[0].text, "İyi eğlenceler <0>");
+    assert.ok(body.systemInstruction.parts[0].text.includes("Japanese"));
+    // gelen mesajlar Gemini'ye gitmez
+    reply = {sentences: [{trans: "yedek"}], src: "en"};
+    await plugin.translate("hello", "tr");
+    assert.ok(sent.url.startsWith("https://translate.googleapis.com/"));
+    // Gemini olmazsa yedeğe düşer
+    const realFetch = BdApi.Net.fetch;
+    BdApi.Net.fetch = async url => url.includes("generativelanguage")
+        ? {status: 429, json: async () => ({error: {message: "quota"}})}
+        : {status: 200, json: async () => reply};
+    console.error = () => {};
+    const fallback = await plugin.translateOutgoing("selam", "ja", "kibar");
+    console.error = logError;
+    BdApi.Net.fetch = realFetch;
+    assert.equal(fallback.text, "yedek");
+    assert.match(fallback.note, /kota doldu/);
+
     console.log("tüm testler geçti");
 })();
