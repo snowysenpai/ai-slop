@@ -12,7 +12,7 @@
 | Barebone | Tongfang GK5MP5V (Uniwill EC, `UNIW0001` touchpad) |
 | CPU / GPU | Intel Core i5-10300H (Comet Lake-H) / NVIDIA GTX 1650 Mobile |
 | BIOS / EC | AMI Aptio N.1.07 / EC 1.19 |
-| OS | Fedora 44, kernel 7.2, KDE Plasma 6 (Wayland) |
+| OS | Fedora 45, kernel 7.3, KDE Plasma 6 (Wayland) |
 
 Other Tongfang/Uniwill machines (XMG, Eluktronics, Machenike, other Monster models...) share most of the EC and WMI interface, but the driver only binds to the exact DMI name above. Adapt it at your own risk.
 
