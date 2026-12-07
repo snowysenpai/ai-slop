@@ -1,12 +1,15 @@
 /**
  * @name SnowyTranslate
  * @author snowysenpai
- * @version 0.4.0
- * @description Seçtiğin kişilerin mesajlarını otomatik çevirir; kendi mesajını gönderilmeden önce çevirip kontrol etmeni sağlar (Google Translate).
+ * @version 0.6.0
+ * @description Seçtiğin kişilerin mesajlarını otomatik çevirir; kendi mesajını gönderilmeden önce çevirip kontrol etmeni sağlar (Google Cloud Translation anahtarınla; anahtar yoksa ücretsiz uç nokta).
  */
 
 const NAME = "SnowyTranslate";
 const ENDPOINT = "https://translate.googleapis.com/translate_a/single";
+const CLOUD_ENDPOINT = "https://translation.googleapis.com/language/translate/v2";
+// Google'ın aylık ücretsiz 500 bin karakterinin altında kalan varsayılan sınır.
+const DEFAULT_LIMIT = 450000;
 const LANGUAGES = {
     tr: "Türkçe", en: "İngilizce", de: "Almanca", fr: "Fransızca", es: "İspanyolca", it: "İtalyanca",
     pt: "Portekizce", ru: "Rusça", uk: "Ukraynaca", pl: "Lehçe", nl: "Felemenkçe", sv: "İsveççe",
@@ -79,8 +82,10 @@ module.exports = class SnowyTranslate {
         this.DraftStore = Webpack.getStore("DraftStore");
         this.MessageActions = Webpack.getByKeys("sendMessage", "editMessage");
         this.Dispatch = Webpack.getByKeys("dispatchToLastSubscribed", {searchExports: true});
+        this.PendingReplyStore = Webpack.getStore("PendingReplyStore");
+        this.deleteReply = Webpack.getByStrings('type:"DELETE_PENDING_REPLY"', {searchExports: true});
 
-        const missing = ["MessageStore", "UserStore", "ChannelStore", "SelectedChannelStore", "DraftStore", "MessageActions", "Dispatch"].filter(k => !this[k]);
+        const missing = ["MessageStore", "UserStore", "ChannelStore", "SelectedChannelStore", "DraftStore", "MessageActions", "Dispatch", "PendingReplyStore", "deleteReply"].filter(k => !this[k]);
         this.resumeLater();
         console.log(`[${NAME}] başladı; bulunamayan modül: ${missing.join(", ") || "yok"}`);
 
@@ -90,13 +95,13 @@ module.exports = class SnowyTranslate {
             .bdat-button { background: none; border: 0; cursor: pointer; align-self: center; padding: 0 8px; font-size: 14px; font-weight: 700; color: var(--interactive-normal, #b5bac1); }
             .bdat-button:hover { color: var(--interactive-hover, #fff); }
             .bdat-modal { display: flex; flex-direction: column; gap: 8px; color: var(--text-default, var(--text-normal, #dbdee1)); }
-            .bdat-modal textarea, .bdat-modal select, .bdat-settings select { background: var(--input-background, #1e1f22); color: inherit; border: 1px solid var(--background-modifier-accent, #3f4147); border-radius: 4px; padding: 6px; font: inherit; }
+            .bdat-modal textarea, .bdat-modal select, .bdat-settings select, .bdat-settings input { background: var(--input-background, #1e1f22); color: inherit; border: 1px solid var(--background-modifier-accent, #3f4147); border-radius: 4px; padding: 6px; font: inherit; }
             .bdat-modal textarea { resize: vertical; min-height: 70px; }
             .bdat-modal button, .bdat-settings button { background: var(--brand-500, #5865f2); color: #fff; border: 0; border-radius: 4px; padding: 6px 12px; cursor: pointer; }
             .bdat-back { color: var(--text-muted, #949ba4); white-space: pre-wrap; }
             .bdat-settings { display: flex; flex-direction: column; gap: 10px; color: var(--text-default, var(--text-normal, #dbdee1)); }
             .bdat-row { display: flex; gap: 8px; align-items: center; }
-            .bdat-row span { flex: 1; }
+            .bdat-row span, .bdat-row input[type="password"] { flex: 1; }
         `);
 
         this.unpatchMenu = BdApi.ContextMenu.patch("user-context", (tree, props) => this.addMenuItem(tree, props));
@@ -162,6 +167,14 @@ module.exports = class SnowyTranslate {
 
     async translate(text, target, source = "auto") {
         const {masked, tokens} = protect(text);
+        const result = this.db.apiKey
+            ? await this.cloudRequest(masked, target, source)
+            : await this.freeRequest(masked, target, source);
+        result.text = restore(result.text, tokens);
+        return result;
+    }
+
+    async freeRequest(masked, target, source) {
         const query = new URLSearchParams({client: "gtx", sl: source, tl: target, dt: "t", dj: "1"});
         const response = await BdApi.Net.fetch(`${ENDPOINT}?${query}`, {
             method: "POST",
@@ -169,9 +182,40 @@ module.exports = class SnowyTranslate {
             body: new URLSearchParams({q: masked}).toString()
         });
         if (response.status !== 200) throw Object.assign(new Error(`Google HTTP ${response.status}`), {status: response.status});
-        const result = parseResponse(await response.json());
-        result.text = restore(result.text, tokens);
-        return result;
+        return parseResponse(await response.json());
+    }
+
+    usage() {
+        const month = new Date().toISOString().slice(0, 7);
+        if (this.db.usage?.month !== month) this.db.usage = {month, chars: 0};
+        return this.db.usage;
+    }
+
+    async cloudRequest(masked, target, source) {
+        const length = [...masked].length;
+        const usage = this.usage();
+        if (usage.chars + length > (this.db.limit ?? DEFAULT_LIMIT)) {
+            throw Object.assign(new Error("aylık karakter sınırın doldu"), {status: "limit"});
+        }
+        // İstekten önce say: aynı anda giden istekler sınırı birlikte aşmasın.
+        usage.chars += length;
+        this.save();
+        const body = {q: [masked], target, format: "text"};
+        if (source !== "auto") body.source = source;
+        // Anahtar adreste değil başlıkta gider; hata kayıtlarına düşmez.
+        const response = await BdApi.Net.fetch(CLOUD_ENDPOINT, {
+            method: "POST",
+            headers: {"Content-Type": "application/json", "X-goog-api-key": this.db.apiKey},
+            body: JSON.stringify(body)
+        });
+        const data = await response.json().catch(() => null);
+        const translation = data?.data?.translations?.[0];
+        if (response.status !== 200 || !translation) {
+            usage.chars -= length;
+            this.save();
+            throw Object.assign(new Error(data?.error?.message || `Google Cloud HTTP ${response.status}`), {status: response.status});
+        }
+        return {text: translation.translatedText, src: translation.detectedSourceLanguage || (source === "auto" ? "" : source), confidence: 1};
     }
 
     // ---- Gelen mesajlar ----
@@ -273,9 +317,7 @@ module.exports = class SnowyTranslate {
             catch (error) {
                 this.failed.set(job.key, Date.now());
                 console.error(`[${NAME}] çeviri hatası`, error);
-                if (error.status === 429) {
-                    this.pause();
-                }
+                if ([429, 400, 403, "limit"].includes(error.status)) this.pause(error.message);
             }
             this.current = null;
             this.scheduleScan();
@@ -284,13 +326,13 @@ module.exports = class SnowyTranslate {
         this.busy = false;
     }
 
-    pause() {
+    pause(reason) {
         const wait = backoff(++this.strikes);
         this.pausedUntil = Date.now() + wait;
         this.queue = [];
         this.flushCache();
         this.resumeLater();
-        BdApi.UI.showToast(`Google istek sınırı: çeviri ${wait / 60000} dakika duraklatıldı.`, {type: "error"});
+        BdApi.UI.showToast(`Çeviri ${wait / 60000} dakika duraklatıldı: ${reason}`, {type: "error"});
     }
 
     // Duraklama bitince kendiliğinden devam et.
@@ -374,26 +416,36 @@ module.exports = class SnowyTranslate {
         if (!channelId) return;
         const draft = this.DraftStore.getDraft(channelId, 0) || "";
         const state = {result: "", source: draft};
-        BdApi.UI.showConfirmationModal("Çevir ve gönder", BdApi.React.createElement(this.composer(), {draft, target: this.targetFor(channelId), state}), {
+        // "Yanıtla" açıksa pencereden gönderilen mesaj da yanıt olsun.
+        const reply = this.PendingReplyStore?.getPendingReply(channelId);
+        const author = reply?.message?.author;
+        const replyTo = author ? author.globalName || author.username : "";
+        BdApi.UI.showConfirmationModal("Çevir ve gönder", BdApi.React.createElement(this.composer(), {draft, target: this.targetFor(channelId), state, replyTo}), {
             confirmText: "Gönder",
             cancelText: "Vazgeç",
-            onConfirm: () => this.send(channelId, state.result, draft, state.source)
+            onConfirm: () => this.send(channelId, state.result, draft, state.source, reply)
         });
     }
 
-    async send(channelId, content, draft, original = "") {
+    async send(channelId, content, draft, original = "", reply = null) {
         if (!content.trim()) return BdApi.UI.showToast("Gönderilmedi: çeviri boş.", {type: "warning"});
         if (content.length > 2000) return BdApi.UI.showToast("Gönderilmedi: 2000 karakterden uzun.", {type: "warning"});
         let response;
         try {
             // Dördüncü parametre zorunlu: Discord içinden options.nonce okunuyor.
-            response = await this.MessageActions.sendMessage(channelId, {content, tts: false, invalidEmojis: [], validNonShortcutEmojis: []}, true, {});
+            // Yanıt bilgisi Discord'un kendi işleviyle üretilir (etiketleme açık/kapalı dahil).
+            const options = reply ? this.MessageActions.getSendMessageOptionsForReply(reply) : {};
+            response = await this.MessageActions.sendMessage(channelId, {content, tts: false, invalidEmojis: [], validNonShortcutEmojis: []}, true, options);
         }
         catch (error) {
             console.error(`[${NAME}] gönderme hatası`, error);
             return BdApi.UI.showToast("Gönderilemedi. Yazdığın kutuda duruyor.", {type: "error"});
         }
         this.rememberOriginal(response?.body, content, original);
+        // Gönderilen yanıtın çubuğunu kapat (bu arada başka bir mesaja geçilmediyse).
+        if (reply && this.PendingReplyStore.getPendingReply(channelId)?.message?.id === reply.message.id) {
+            this.deleteReply?.(channelId);
+        }
         // Kutudaki taslak gönderilen metnin kaynağıysa, ancak gönderimden sonra temizle.
         if (draft && this.SelectedChannelStore.getChannelId() === channelId && this.DraftStore.getDraft(channelId, 0) === draft) {
             this.Dispatch?.dispatchToLastSubscribed("CLEAR_TEXT");
@@ -416,7 +468,7 @@ module.exports = class SnowyTranslate {
         const {React} = BdApi;
         const h = React.createElement;
 
-        this.Composer = function Composer({draft, target, state}) {
+        this.Composer = function Composer({draft, target, state, replyTo}) {
             const [source, setSource] = React.useState(draft);
             const [lang, setLang] = React.useState(target);
             const [result, setResult] = React.useState("");
@@ -436,15 +488,30 @@ module.exports = class SnowyTranslate {
                 setBack("");
                 setStatus("");
             };
+            // Geri çeviri: karşı tarafın ne okuyacağını kendi dilinde kontrol et.
+            // Her tuşta değil, yalnızca istenince çalışır; her istek kotadan düşer.
+            const checkBack = async value => {
+                if (!value.trim()) return;
+                const id = request.current;
+                try {
+                    const checked = await plugin.translate(value, plugin.db.myLang, lang);
+                    if (id === request.current) setBack(checked.text);
+                }
+                catch (error) {
+                    if (id === request.current) setBack(`(geri çeviri alınamadı: ${error.message})`);
+                }
+            };
             const run = async () => {
                 if (!source.trim()) return;
                 const id = ++request.current;
+                setBack("");
                 setStatus("Çevriliyor…");
                 try {
                     const translated = await plugin.translate(source, lang);
                     if (id !== request.current) return;
                     update(translated.text);
                     setStatus("");
+                    await checkBack(translated.text);
                 }
                 catch (error) {
                     if (id === request.current) setStatus(`Çeviri başarısız: ${error.message}`);
@@ -455,40 +522,35 @@ module.exports = class SnowyTranslate {
                 run();
             }, []);
 
-            // Geri çeviri: karşı tarafın ne okuyacağını kendi dilinde kontrol et.
-            React.useEffect(() => {
-                setBack("");
-                if (!result.trim()) return;
-                let stale = false;
-                const timer = setTimeout(async () => {
-                    try {
-                        const checked = await plugin.translate(result, plugin.db.myLang, lang);
-                        if (!stale) setBack(checked.text);
-                    }
-                    catch (error) {
-                        if (!stale) setBack(`(geri çeviri alınamadı: ${error.message})`);
-                    }
-                }, 700);
-                return () => {
-                    stale = true;
-                    clearTimeout(timer);
-                };
-            }, [result]);
-
             return h("div", {className: "bdat-modal"},
+                replyTo ? h("div", {className: "bdat-back"}, `↪ ${replyTo} adlı kişiye yanıt`) : null,
                 h("textarea", {value: source, placeholder: "Mesajın", autoFocus: true, onChange: e => { setSource(e.target.value); reset(); }}),
                 h("div", {className: "bdat-row"},
                     h("select", {value: lang, onChange: e => { setLang(e.target.value); reset(); }},
                         Object.entries(LANGUAGES).map(([code, label]) => h("option", {key: code, value: code}, label))),
                     h("button", {type: "button", onClick: run}, "Çevir"),
                     h("span", null, status)),
-                h("textarea", {value: result, placeholder: "Gönderilecek çeviri (düzenleyebilirsin)", onChange: e => { request.current++; setStatus(""); update(e.target.value); }}),
+                h("textarea", {value: result, placeholder: "Gönderilecek çeviri (düzenleyebilirsin)", onChange: e => { request.current++; setStatus(""); setBack(""); update(e.target.value); }}),
+                result.trim() && !back ? h("div", null, h("button", {type: "button", onClick: () => checkBack(result)}, "Geri çevir")) : null,
                 h("div", {className: "bdat-back"}, back ? `Geri çeviri: ${back}` : ""));
         };
         return this.Composer;
     }
 
     // ---- Ayarlar ----
+
+    setApiKey(key) {
+        if (key) this.db.apiKey = key;
+        else delete this.db.apiKey;
+        this.save();
+        // Yeni anahtarla eski bekleme süresi geçerli değil.
+        this.pausedUntil = 0;
+        this.strikes = 0;
+        this.failed.clear();
+        clearTimeout(this.resumeTimer);
+        this.flushCache();
+        this.scheduleScan();
+    }
 
     getSettingsPanel() {
         const plugin = this;
@@ -498,6 +560,7 @@ module.exports = class SnowyTranslate {
 
         return h(function Settings() {
             const [, refresh] = React.useReducer(n => n + 1, 0);
+            const [key, setKey] = React.useState("");
             const commit = () => {
                 plugin.save();
                 plugin.scheduleScan();
@@ -509,6 +572,14 @@ module.exports = class SnowyTranslate {
                 h("div", {className: "bdat-row"},
                     h("span", null, "Benim dilim"),
                     h("select", {value: plugin.db.myLang, onChange: e => { plugin.db.myLang = e.target.value; commit(); }}, options)),
+                h("strong", null, "Google Cloud Translation"),
+                h("div", {className: "bdat-row"},
+                    h("input", {type: "password", placeholder: plugin.db.apiKey ? "Anahtar kayıtlı (değiştirmek için yapıştır)" : "API anahtarını yapıştır", value: key, onChange: e => setKey(e.target.value)}),
+                    h("button", {type: "button", onClick: () => { if (key.trim()) { plugin.setApiKey(key.trim()); setKey(""); refresh(); } }}, "Kaydet"),
+                    plugin.db.apiKey ? h("button", {type: "button", onClick: () => { plugin.setApiKey(""); refresh(); }}, "Sil") : null),
+                h("div", {className: "bdat-row"},
+                    h("span", null, `Bu ay gönderilen: ${plugin.usage().chars.toLocaleString("tr")} karakter. Aylık sınır:`),
+                    h("input", {type: "number", min: 0, step: 10000, value: plugin.db.limit ?? DEFAULT_LIMIT, onChange: e => { plugin.db.limit = Math.max(0, Number(e.target.value) || 0); commit(); }})),
                 h("strong", null, "Otomatik çevrilen kişiler"),
                 contacts.length === 0 && h("div", null, "Henüz kimse yok. Bir kişiye sağ tıklayıp “Otomatik çeviriyi aç” de."),
                 contacts.map(([id, contact]) => h("div", {className: "bdat-row", key: id},

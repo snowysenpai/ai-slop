@@ -87,6 +87,22 @@ const {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff} = Pl
     assert.equal(Object.keys(plugin.db.sent).length, 1000);
     assert.equal(plugin.db.sent["1579000000000000001"], undefined);
 
+    // yanıt: seçenekler iletilir, yalnızca başarılı gönderimde yanıt çubuğu kapanır
+    const pending = {message: {id: "77"}};
+    let usedOptions, closed = 0;
+    plugin.PendingReplyStore = {getPendingReply: () => pending};
+    plugin.deleteReply = () => closed++;
+    plugin.MessageActions = {
+        getSendMessageOptionsForReply: r => ({messageReference: {message_id: r.message.id}}),
+        sendMessage: async (...args) => { usedOptions = args[3]; return {body: {id: "1579000000000000002"}}; }
+    };
+    await plugin.send("c", "はい", "", "evet", pending);
+    assert.equal(usedOptions.messageReference.message_id, "77");
+    assert.equal(closed, 1);
+    await plugin.send("c", "はい", "", "evet");
+    assert.deepEqual(usedOptions, {});
+    assert.equal(closed, 1);
+
     plugin.MessageActions = {sendMessage: async () => { throw new TypeError("olmadı"); }};
     const logError = console.error;
     console.error = () => {};
@@ -103,6 +119,25 @@ const {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff} = Pl
     plugin.remember("1|tr|x", "merhaba");
     plugin.flushCache();
     assert.deepEqual(store["SnowyTranslate.cache"].entries, [["1|tr|x", "merhaba"]]);
+
+    // Google Cloud: anahtar başlıkta, korunan parçalar geri gelir, karakter sayılır
+    plugin.db = {myLang: "tr", contacts: {}, sent: {}, apiKey: "test-anahtari", limit: 20};
+    reply = {data: {translations: [{translatedText: "Merhaba <0>", detectedSourceLanguage: "en"}]}};
+    const cloud = await plugin.translate("Hello <@5>", "tr");
+    assert.equal(cloud.text, "Merhaba <@5>");
+    assert.equal(cloud.src, "en");
+    assert.equal(sent.options.headers["X-goog-api-key"], "test-anahtari");
+    assert.ok(!sent.url.includes("test-anahtari"));
+    assert.deepEqual(JSON.parse(sent.options.body), {q: ["Hello <0>"], target: "tr", format: "text"});
+    assert.equal(plugin.db.usage.chars, 9);
+    // sınır aşılacaksa istek hiç gitmez
+    sent = undefined;
+    await assert.rejects(plugin.translate("this is far too long", "tr"), {status: "limit"});
+    assert.equal(sent, undefined);
+    // Google hata dönerse sayaç geri alınır ve mesajı iletilir
+    reply = {error: {message: "API key not valid."}};
+    await assert.rejects(plugin.translate("hi", "tr"), /API key not valid/);
+    assert.equal(plugin.db.usage.chars, 9);
 
     console.log("tüm testler geçti");
 })();
