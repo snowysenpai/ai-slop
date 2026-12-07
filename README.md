@@ -11,6 +11,7 @@ No roadmap, no theme, no promises. If something here is useful to you, great. It
 | Project | What it is |
 |---|---|
 | [`discord-autotranslate/`](discord-autotranslate) | BetterDiscord plugin: auto-translates the messages of people you pick, and lets you translate and check your own message before sending (Google Translate) |
+| [`discord-theme/`](discord-theme) | SnowyGlass, a BetterDiscord theme: frosted glass, neon accents, your own wallpaper and falling snow |
 | [Monster Abra A5 tools](MONSTER.md) | Linux kernel driver, control center, OSD, panel widget and other helpers for my gaming laptop |
 
 ## Before you try anything
@@ -30,6 +31,7 @@ Keyfime göre, yapay zekâ ile birlikte yaptığım şeyleri paylaştığım yer
 Yol haritası yok, ortak bir konu yok, söz de yok. İşine yarayan bir şey çıkarsa ne güzel. Benim makinemde çalışıyor.
 
 - **[`discord-autotranslate/`](discord-autotranslate)**: BetterDiscord eklentisi. Seçtiğin kişilerin mesajlarını otomatik çevirir; kendi mesajını göndermeden önce çevirip kontrol edebilirsin (Google Translate).
+- **[`discord-theme/`](discord-theme)**: SnowyGlass, BetterDiscord teması. Buzlu cam, neon vurgular, kendi duvar kâğıdın ve kar efekti.
 - **[Monster Abra A5 araçları](MONSTER.md#türkçe)**: Oyuncu laptopum için Linux kernel sürücüsü, kontrol merkezi, OSD, panel widget'ı ve küçük yardımcılar.
 
 Denemeden önce koda ve notlara bak. Monster araçları laptopun gömülü denetleyicisine yazıyor ve yalnızca tek bir modeli hedefliyor. BetterDiscord gibi istemci değişiklikleri Discord'un hizmet şartlarına aykırıdır; çevirici de çevirdiği metni Google'ın resmi olmayan bir uç noktasına gönderir.
