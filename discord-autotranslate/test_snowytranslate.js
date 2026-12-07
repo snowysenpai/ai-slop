@@ -13,7 +13,7 @@ global.BdApi = {
 };
 
 const Plugin = require("./SnowyTranslate.plugin.js");
-const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
+const {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff} = Plugin.internals;
 
 (async () => {
     const plugin = new Plugin();
@@ -93,6 +93,16 @@ const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
     await plugin.send("c", "こんにちは", "taslak");
     console.error = logError;
     assert.equal(cleared, 1);
+
+    // önbellek diske yazılır ve geri okunur; metin değişince anahtar değişir
+    assert.notEqual(hash("hello"), hash("hello!"));
+    assert.deepEqual([1, 2, 3, 10].map(backoff), [60000, 120000, 240000, 900000]);
+    plugin.cache = new Map();
+    plugin.pausedUntil = 0;
+    plugin.strikes = 0;
+    plugin.remember("1|tr|x", "merhaba");
+    plugin.flushCache();
+    assert.deepEqual(store["SnowyTranslate.cache"].entries, [["1|tr|x", "merhaba"]]);
 
     console.log("tüm testler geçti");
 })();

@@ -1,7 +1,7 @@
 /**
  * @name SnowyTranslate
  * @author snowysenpai
- * @version 0.3.0
+ * @version 0.4.0
  * @description Seçtiğin kişilerin mesajlarını otomatik çevirir; kendi mesajını gönderilmeden önce çevirip kontrol etmeni sağlar (Google Translate).
  */
 
@@ -48,15 +48,28 @@ function parseResponse(body) {
 
 const isNewer = (id, than) => !than || BigInt(id) > BigInt(than);
 
+// Önbellek anahtarında karşı tarafın metnini saklamamak için kısa özet (FNV-1a).
+function hash(text) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+    return (h >>> 0).toString(36) + text.length.toString(36);
+}
+
+// Art arda 429 geldikçe bekleme iki katına çıkar: 1, 2, 4, 8, en çok 15 dakika.
+const backoff = strikes => Math.min(60000 * 2 ** (strikes - 1), 15 * 60000);
+
 module.exports = class SnowyTranslate {
     start() {
         this.running = true;
         this.db = {myLang: "tr", contacts: {}, sent: {}, ...(BdApi.Data.load(NAME, "db") || {})};
-        this.cache = new Map();
+        // Çeviriler diskte kalır; eklenti yeniden yüklenince Google'a tekrar sorulmaz.
+        const saved = BdApi.Data.load(NAME, "cache") || {};
+        this.cache = new Map(saved.entries || []);
         this.failed = new Map();
         this.queue = [];
         this.busy = false;
-        this.pausedUntil = 0;
+        this.pausedUntil = saved.pausedUntil || 0;
+        this.strikes = saved.strikes || 0;
 
         const {Webpack} = BdApi;
         this.MessageStore = Webpack.getStore("MessageStore");
@@ -68,6 +81,7 @@ module.exports = class SnowyTranslate {
         this.Dispatch = Webpack.getByKeys("dispatchToLastSubscribed", {searchExports: true});
 
         const missing = ["MessageStore", "UserStore", "ChannelStore", "SelectedChannelStore", "DraftStore", "MessageActions", "Dispatch"].filter(k => !this[k]);
+        this.resumeLater();
         console.log(`[${NAME}] başladı; bulunamayan modül: ${missing.join(", ") || "yok"}`);
 
         BdApi.DOM.addStyle(NAME, `
@@ -104,6 +118,8 @@ module.exports = class SnowyTranslate {
         this.observer?.disconnect();
         clearTimeout(this.scanTimer);
         this.scanTimer = null;
+        clearTimeout(this.resumeTimer);
+        this.flushCache();
         this.queue = [];
         this.unpatchMenu?.();
         document.removeEventListener("keydown", this.onKey, true);
@@ -205,7 +221,7 @@ module.exports = class SnowyTranslate {
                 continue;
             }
 
-            const key = `${messageId}|${this.db.myLang}|${message.content}`;
+            const key = `${messageId}|${this.db.myLang}|${hash(message.content)}`;
             const cached = this.cache.get(key);
             const node = this.noteFor(element, existing, key);
             if (cached !== undefined) {
@@ -250,17 +266,15 @@ module.exports = class SnowyTranslate {
             try {
                 const result = await this.translate(job.text, job.target);
                 const same = result.src === job.target || result.text.trim() === job.text.trim();
-                this.cache.set(job.key, same ? "" : this.readable(result.text));
-                if (this.cache.size > 500) this.cache.delete(this.cache.keys().next().value);
+                this.remember(job.key, same ? "" : this.readable(result.text));
+                this.strikes = 0;
                 this.learnLanguage(job, result);
             }
             catch (error) {
                 this.failed.set(job.key, Date.now());
                 console.error(`[${NAME}] çeviri hatası`, error);
                 if (error.status === 429) {
-                    this.pausedUntil = Date.now() + 60000;
-                    this.queue = [];
-                    BdApi.UI.showToast("Google istek sınırı: çeviri 1 dakika duraklatıldı.", {type: "error"});
+                    this.pause();
                 }
             }
             this.current = null;
@@ -268,6 +282,40 @@ module.exports = class SnowyTranslate {
             await new Promise(resolve => setTimeout(resolve, 250));
         }
         this.busy = false;
+    }
+
+    pause() {
+        const wait = backoff(++this.strikes);
+        this.pausedUntil = Date.now() + wait;
+        this.queue = [];
+        this.flushCache();
+        this.resumeLater();
+        BdApi.UI.showToast(`Google istek sınırı: çeviri ${wait / 60000} dakika duraklatıldı.`, {type: "error"});
+    }
+
+    // Duraklama bitince kendiliğinden devam et.
+    resumeLater() {
+        clearTimeout(this.resumeTimer);
+        const wait = this.pausedUntil - Date.now();
+        if (wait <= 0) return;
+        this.resumeTimer = setTimeout(() => {
+            this.failed.clear();
+            this.drain();
+            this.scheduleScan();
+        }, wait + 100);
+    }
+
+    remember(key, text) {
+        this.cache.set(key, text);
+        while (this.cache.size > 2000) this.cache.delete(this.cache.keys().next().value);
+        // Her çeviride dosyaya yazmamak için birkaç saniye biriktir.
+        this.cacheTimer ||= setTimeout(() => this.flushCache(), 3000);
+    }
+
+    flushCache() {
+        clearTimeout(this.cacheTimer);
+        this.cacheTimer = null;
+        BdApi.Data.save(NAME, "cache", {entries: [...this.cache], pausedUntil: this.pausedUntil, strikes: this.strikes});
     }
 
     // Kişinin dilini en yeni, yeterince uzun mesajından öğren.
@@ -473,4 +521,4 @@ module.exports = class SnowyTranslate {
     }
 };
 
-module.exports.internals = {protect, restore, hasLetters, parseResponse, isNewer};
+module.exports.internals = {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff};
