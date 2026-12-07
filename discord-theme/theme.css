@@ -1,7 +1,7 @@
 /**
  * @name SnowyGlass
  * @author snowysenpai
- * @version 0.1.2
+ * @version 0.1.3
  * @description Buzlu cam, lacivert-ahududu geçişi, neon detaylar ve kar.
  */
 
@@ -72,6 +72,16 @@
     backdrop-filter: blur(var(--snowy-blur));
 }
 #app-mount [class^="members_"] { background: transparent !important; }
+
+/* Üye satırları arasında boşluk. Liste sabit satır yüksekliği beklediği için
+   margin/padding yerine görünen alan kırpılıyor; kaydırma bozulmaz. */
+#app-mount [class^="members_"] [class^="member_"] {
+    background: rgba(14, 10, 40, 0.42) !important;
+    clip-path: inset(3px 0 round 10px);
+}
+#app-mount [class^="members_"] [class^="member_"]:hover {
+    background: rgba(76, 201, 255, 0.14) !important;
+}
 
 /* ---- Yazı kutusu ---- */
 #app-mount [class^="channelTextArea_"] {
