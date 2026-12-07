@@ -1,0 +1,89 @@
+// Çalıştırma: node test_autotranslate.js         (ağ yok)
+//             node test_autotranslate.js --live  (Google'a örnek bir cümle yollar)
+const assert = require("node:assert/strict");
+
+const store = {};
+const live = process.argv.includes("--live");
+let reply = {sentences: [{trans: "Merhaba "}, {trans: "<0>"}], src: "en", confidence: 0.9};
+let sent;
+global.BdApi = {
+    Data: {load: (n, k) => store[`${n}.${k}`], save: (n, k, v) => { store[`${n}.${k}`] = structuredClone(v); }},
+    UI: {showToast() {}},
+    Net: {fetch: live ? fetch : async (url, options) => { sent = {url, options}; return {status: 200, json: async () => reply}; }}
+};
+
+const Plugin = require("./AutoTranslate.plugin.js");
+const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
+
+(async () => {
+    const plugin = new Plugin();
+    plugin.db = {myLang: "tr", contacts: {}};
+
+    if (live) {
+        const text = "Good morning <@123456789>, see https://example.com/a?b=1&c=2 :)\nUse `npm test` please <:wave:987654321>";
+        const out = await plugin.translate(text, "tr");
+        console.log(out);
+        for (const part of ["<@123456789>", "https://example.com/a?b=1&c=2", "`npm test`", "<:wave:987654321>"]) assert.ok(out.text.includes(part), part);
+        console.log("canlı test geçti");
+        return;
+    }
+
+    // koruma: gidiş-dönüş aynı metni verir
+    const original = "hi <@!42> <#7> <a:x:1> `a b` ```\ncode\n``` https://x.y/z @everyone <3> end";
+    const {masked, tokens} = protect(original);
+    assert.ok(!/https|everyone|code/.test(masked));
+    assert.equal(restore(masked, tokens), original);
+    assert.equal(restore("a < 0 > b", ["<@1>"]), "a <@1> b");
+    assert.equal(restore("kayıp", ["<@1>"]), "kayıp <@1>");
+
+    assert.equal(hasLetters("https://a.b <@1> 123 :)"), false);
+    assert.equal(hasLetters("selam"), true);
+    assert.equal(parseResponse(reply).text, "Merhaba <0>");
+    assert.throws(() => parseResponse({}));
+    assert.equal(isNewer("1100000000000000002", "1100000000000000001"), true);
+    assert.equal(isNewer("1", "2"), false);
+
+    // istek: metin tek kez kodlanır
+    const out = await plugin.translate("a&b %20 <@5>", "tr");
+    assert.equal(new URLSearchParams(sent.options.body).get("q"), "a&b %20 <0>");
+    assert.equal(out.text, "Merhaba <@5>");
+
+    // kişi veritabanı
+    plugin.scheduleScan = () => {};
+    plugin.toggleContact({id: "5", username: "ali"});
+    assert.equal(store["AutoTranslate.db"].contacts["5"].name, "ali");
+
+    // dil öğrenme: eski mesaj yeniyi ezmez, kısa mesaj sayılmaz
+    const job = (messageId, text) => ({authorId: "5", messageId, text});
+    plugin.learnLanguage(job("20", "this is a long sentence"), {src: "en", confidence: 1});
+    plugin.learnLanguage(job("10", "das ist ein langer Satz"), {src: "de", confidence: 1});
+    plugin.learnLanguage(job("30", "ok"), {src: "de", confidence: 1});
+    assert.equal(plugin.db.contacts["5"].lang, "en");
+
+    // hedef dil: DM'de karşı tarafın dili, elle seçim önceliklidir
+    plugin.ChannelStore = {getChannel: () => ({recipients: ["5"]})};
+    assert.equal(plugin.targetFor("c"), "en");
+    plugin.db.contacts["5"].langOverride = "ja";
+    assert.equal(plugin.targetFor("c"), "ja");
+
+    plugin.toggleContact({id: "5", username: "ali"});
+    assert.deepEqual(store["AutoTranslate.db"].contacts, {});
+
+    // gönderme: taslak yalnızca başarılı gönderimden sonra silinir
+    let cleared = 0;
+    plugin.SelectedChannelStore = {getChannelId: () => "c"};
+    plugin.DraftStore = {getDraft: () => "taslak"};
+    plugin.Dispatch = {dispatchToLastSubscribed: () => cleared++};
+    // Discord'un işlevi gibi: dördüncü parametre yoksa çöker
+    plugin.MessageActions = {sendMessage: async (...args) => args[3].nonce};
+    await plugin.send("c", "こんにちは", "taslak");
+    assert.equal(cleared, 1);
+    plugin.MessageActions = {sendMessage: async () => { throw new TypeError("olmadı"); }};
+    const logError = console.error;
+    console.error = () => {};
+    await plugin.send("c", "こんにちは", "taslak");
+    console.error = logError;
+    assert.equal(cleared, 1);
+
+    console.log("tüm testler geçti");
+})();
