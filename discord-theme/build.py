@@ -8,11 +8,24 @@ GIF olduğu gibi gömülür (hareketli kalır); diğerleri WebP'ye çevrilir (Pi
 import argparse
 import base64
 import io
+import os
 import re
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_OUT = Path.home() / ".config/BetterDiscord/themes/SnowyGlass.theme.css"
+
+
+def themes_dir(platform: str = sys.platform, env=os.environ, home: Path = None) -> Path:
+    """BetterDiscord'un bu işletim sistemindeki tema klasörü."""
+    home = home or Path.home()
+    if platform == "win32":
+        base = Path(env.get("APPDATA") or home / "AppData" / "Roaming")
+    elif platform == "darwin":
+        base = home / "Library" / "Application Support"
+    else:
+        base = Path(env.get("XDG_CONFIG_HOME") or home / ".config")
+    return base / "BetterDiscord" / "themes"
 
 
 def data_uri(image: Path) -> str:
@@ -38,11 +51,19 @@ def build(css: str, uri: str, snow: bool) -> str:
 
 
 def main() -> None:
+    # Eski Windows konsolları Türkçe harflerde çökmesin.
+    sys.stdout.reconfigure(errors="replace")
+    sys.stderr.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("image", type=Path)
     parser.add_argument("--no-snow", action="store_true")
-    parser.add_argument("-o", "--output", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("-o", "--output", type=Path)
     args = parser.parse_args()
+    if args.output is None:
+        folder = themes_dir()
+        if not folder.is_dir():
+            sys.exit(f"tema klasörü yok: {folder}\nÖnce BetterDiscord'u kur ya da -o ile bir yol ver.")
+        args.output = folder / "SnowyGlass.theme.css"
 
     uri = data_uri(args.image)
     css = (HERE / "theme.css").read_text(encoding="utf-8")

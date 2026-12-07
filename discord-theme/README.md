@@ -15,7 +15,24 @@ You need BetterDiscord, Python 3 and, for anything other than a GIF, Pillow.
 python3 build.py ~/Downloads/1300584.png
 ```
 
-This writes `SnowyGlass.theme.css`, with the image embedded, to `~/.config/BetterDiscord/themes/` (Linux). Use `-o` to write it somewhere else. Then enable it in Discord: Settings → BetterDiscord → Themes.
+On Windows (Command Prompt or PowerShell):
+
+```bat
+py -m pip install pillow
+py build.py "%USERPROFILE%\Downloads\1300584.png"
+```
+
+In PowerShell, write `"$env:USERPROFILE\Downloads\1300584.png"` instead.
+
+This writes `SnowyGlass.theme.css`, with the image embedded, into BetterDiscord's themes folder:
+
+| OS | Folder |
+|---|---|
+| Linux | `~/.config/BetterDiscord/themes/` |
+| Windows | `%APPDATA%\BetterDiscord\themes\` |
+| macOS | `~/Library/Application Support/BetterDiscord/themes/` |
+
+Use `-o` to write it somewhere else. Then enable it in Discord: Settings → BetterDiscord → Themes. Only Linux has been tested.
 
 - `--no-snow` turns the snow off.
 - A GIF stays animated. It uses more GPU and makes a bigger file; if Discord stutters, set `--snowy-blur` to `0px` in `theme.css` and build again.
