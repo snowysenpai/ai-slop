@@ -1,7 +1,7 @@
 /**
  * @name SnowyTranslate
  * @author snowysenpai
- * @version 0.8.1
+ * @version 0.8.2
  * @description Seçtiğin kişilerin mesajlarını otomatik çevirir; kendi mesajını gönderilmeden önce çevirip kontrol etmeni sağlar (Azure Translator ya da Google Cloud Translation anahtarınla; anahtar yoksa ücretsiz uç nokta).
  */
 
@@ -122,7 +122,7 @@ module.exports = class SnowyTranslate {
         this.onKey = event => {
             if (!event.altKey || event.ctrlKey || event.metaKey || event.code !== "KeyT") return;
             event.preventDefault();
-            this.openComposer();
+            this.openComposer(document.activeElement?.closest("form"));
         };
         document.addEventListener("keydown", this.onKey, true);
 
@@ -494,7 +494,7 @@ module.exports = class SnowyTranslate {
             button.className = "bdat-button";
             button.textContent = "Çevir";
             button.title = "Mesajı göndermeden önce çevir (Alt+T)";
-            button.addEventListener("click", () => this.openComposer());
+            button.addEventListener("click", () => this.openComposer(form));
             bar.prepend(button);
         }
     }
@@ -511,8 +511,27 @@ module.exports = class SnowyTranslate {
         return "en";
     }
 
-    openComposer() {
-        const channelId = this.SelectedChannelStore.getChannelId();
+    // Yazı kutusunun ait olduğu kanal. Forum gönderisi ya da yan paneldeki konu
+    // açıkken "seçili kanal" üst kanaldır, o yüzden kutunun kendisine bakılır.
+    channelOf(form) {
+        if (!form) return null;
+        let fiber = BdApi.ReactUtils.getInternalInstance(form);
+        for (let depth = 0; fiber && depth < 30; depth++, fiber = fiber.return) {
+            const id = fiber.memoizedProps?.channel?.id;
+            if (id) return id;
+        }
+        return null;
+    }
+
+    openChannels() {
+        const bars = globalThis.document?.querySelectorAll('form [class*="channelTextArea"]') || [];
+        return [...new Set([...bars].map(bar => this.channelOf(bar.closest("form"))).filter(Boolean))];
+    }
+
+    openComposer(form = null) {
+        // Alt+T kutu odakta değilken basılırsa: ekranda tek kutu varsa o.
+        const open = form ? [] : this.openChannels();
+        const channelId = this.channelOf(form) || (open.length === 1 ? open[0] : this.SelectedChannelStore.getChannelId());
         if (!channelId) return;
         const draft = this.DraftStore.getDraft(channelId, 0) || "";
         const state = {result: "", source: draft};
@@ -547,7 +566,10 @@ module.exports = class SnowyTranslate {
             this.deleteReply?.(channelId);
         }
         // Kutudaki taslak gönderilen metnin kaynağıysa, ancak gönderimden sonra temizle.
-        if (draft && this.SelectedChannelStore.getChannelId() === channelId && this.DraftStore.getDraft(channelId, 0) === draft) {
+        // "CLEAR_TEXT" son açılan kutuya gider; birden çok kutu varken yanlışını silmemek için dokunma.
+        const open = this.openChannels();
+        const onlyThis = open.length ? open.length === 1 && open[0] === channelId : this.SelectedChannelStore.getChannelId() === channelId;
+        if (draft && onlyThis && this.DraftStore.getDraft(channelId, 0) === draft) {
             this.Dispatch?.dispatchToLastSubscribed("CLEAR_TEXT");
         }
     }

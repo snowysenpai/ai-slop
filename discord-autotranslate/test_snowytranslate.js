@@ -186,5 +186,28 @@ const {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff} = Pl
     assert.equal(fallback.text, "yedek");
     assert.match(fallback.note, /kota doldu/);
 
+    // forum gönderisi: kanal, seçili kanaldan değil yazı kutusundan alınır
+    const form = {};
+    BdApi.ReactUtils = {getInternalInstance: () => ({memoizedProps: {}, return: {memoizedProps: {channel: {id: "konu"}}}})};
+    assert.equal(plugin.channelOf(form), "konu");
+    assert.equal(plugin.channelOf(null), null);
+    let asked, modalChannel;
+    plugin.SelectedChannelStore = {getChannelId: () => "forum"};
+    plugin.DraftStore = {getDraft: id => (asked = id, "taslak")};
+    plugin.PendingReplyStore = {getPendingReply: () => undefined};
+    plugin.targetFor = id => (modalChannel = id, "ja");
+    plugin.composer = () => null;
+    BdApi.React = {createElement: () => null};
+    BdApi.UI.showConfirmationModal = () => {};
+    plugin.openComposer(form);
+    assert.deepEqual([asked, modalChannel], ["konu", "konu"]);
+    // konu gönderildikten sonra kendi taslağı temizlenir
+    global.document = {querySelectorAll: () => [{closest: () => form}]};
+    plugin.MessageActions = {sendMessage: async () => ({body: {id: "1579000000000000009"}})};
+    const before = cleared;
+    await plugin.send("konu", "はい", "taslak");
+    assert.equal(cleared, before + 1);
+    delete global.document;
+
     console.log("tüm testler geçti");
 })();
