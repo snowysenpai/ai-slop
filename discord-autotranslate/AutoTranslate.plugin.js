@@ -1,7 +1,7 @@
 /**
  * @name AutoTranslate
  * @author snowysenpai
- * @version 0.1.0
+ * @version 0.2.0
  * @description Seçtiğin kişilerin mesajlarını otomatik çevirir; kendi mesajını gönderilmeden önce çevirip kontrol etmeni sağlar (Google Translate).
  */
 
@@ -51,7 +51,7 @@ const isNewer = (id, than) => !than || BigInt(id) > BigInt(than);
 module.exports = class AutoTranslate {
     start() {
         this.running = true;
-        this.db = {myLang: "tr", contacts: {}, ...(BdApi.Data.load(NAME, "db") || {})};
+        this.db = {myLang: "tr", contacts: {}, sent: {}, ...(BdApi.Data.load(NAME, "db") || {})};
         this.cache = new Map();
         this.failed = new Map();
         this.queue = [];
@@ -186,24 +186,28 @@ module.exports = class AutoTranslate {
             const existing = element.parentElement.querySelector(":scope > .bdat-translation");
             const authorId = message?.author?.id;
 
-            if (!authorId || authorId === me || !this.db.contacts[authorId] || !hasLetters(message.content || "")) {
+            // Çevirip gönderdiğim mesajlar: altına yazdığım orijinali koy (mesaj sonradan düzenlenmediyse).
+            if (authorId && authorId === me) {
+                const record = this.db.sent[messageId];
+                if (record && record.content === message.content) {
+                    const node = this.noteFor(element, existing, `sent|${messageId}|${record.original}`);
+                    if (!node.bdatDone) {
+                        node.bdatDone = true;
+                        node.textContent = record.original;
+                    }
+                }
+                else existing?.remove();
+                continue;
+            }
+
+            if (!authorId || !this.db.contacts[authorId] || !hasLetters(message.content || "")) {
                 existing?.remove();
                 continue;
             }
 
             const key = `${messageId}|${this.db.myLang}|${message.content}`;
             const cached = this.cache.get(key);
-            let node = existing;
-            if (!node) {
-                node = document.createElement("div");
-                node.className = "bdat-translation";
-                element.after(node);
-            }
-            if (node.bdatKey !== key) {
-                node.bdatKey = key;
-                node.bdatDone = false;
-                node.textContent = "";
-            }
+            const node = this.noteFor(element, existing, key);
             if (cached !== undefined) {
                 if (!node.bdatDone) {
                     node.bdatDone = true;
@@ -212,6 +216,22 @@ module.exports = class AutoTranslate {
             }
             else this.enqueue({key, messageId, authorId, text: message.content, target: this.db.myLang});
         }
+    }
+
+    // Mesajın altındaki not satırı; anahtar değişince içi boşaltılır.
+    noteFor(element, existing, key) {
+        let node = existing;
+        if (!node) {
+            node = document.createElement("div");
+            node.className = "bdat-translation";
+            element.after(node);
+        }
+        if (node.bdatKey !== key) {
+            node.bdatKey = key;
+            node.bdatDone = false;
+            node.textContent = "";
+        }
+        return node;
     }
 
     enqueue(job) {
@@ -305,29 +325,41 @@ module.exports = class AutoTranslate {
         const channelId = this.SelectedChannelStore.getChannelId();
         if (!channelId) return;
         const draft = this.DraftStore.getDraft(channelId, 0) || "";
-        const state = {result: ""};
+        const state = {result: "", source: draft};
         BdApi.UI.showConfirmationModal("Çevir ve gönder", BdApi.React.createElement(this.composer(), {draft, target: this.targetFor(channelId), state}), {
             confirmText: "Gönder",
             cancelText: "Vazgeç",
-            onConfirm: () => this.send(channelId, state.result, draft)
+            onConfirm: () => this.send(channelId, state.result, draft, state.source)
         });
     }
 
-    async send(channelId, content, draft) {
+    async send(channelId, content, draft, original = "") {
         if (!content.trim()) return BdApi.UI.showToast("Gönderilmedi: çeviri boş.", {type: "warning"});
         if (content.length > 2000) return BdApi.UI.showToast("Gönderilmedi: 2000 karakterden uzun.", {type: "warning"});
+        let response;
         try {
             // Dördüncü parametre zorunlu: Discord içinden options.nonce okunuyor.
-            await this.MessageActions.sendMessage(channelId, {content, tts: false, invalidEmojis: [], validNonShortcutEmojis: []}, true, {});
+            response = await this.MessageActions.sendMessage(channelId, {content, tts: false, invalidEmojis: [], validNonShortcutEmojis: []}, true, {});
         }
         catch (error) {
             console.error(`[${NAME}] gönderme hatası`, error);
             return BdApi.UI.showToast("Gönderilemedi. Yazdığın kutuda duruyor.", {type: "error"});
         }
+        this.rememberOriginal(response?.body, content, original);
         // Kutudaki taslak gönderilen metnin kaynağıysa, ancak gönderimden sonra temizle.
         if (draft && this.SelectedChannelStore.getChannelId() === channelId && this.DraftStore.getDraft(channelId, 0) === draft) {
             this.Dispatch?.dispatchToLastSubscribed("CLEAR_TEXT");
         }
+    }
+
+    rememberOriginal(message, content, original) {
+        if (!original.trim() || original.trim() === content.trim()) return;
+        if (!message?.id) return console.warn(`[${NAME}] mesaj kimliği alınamadı, orijinal saklanmadı`);
+        this.db.sent[message.id] = {content: message.content ?? content, original};
+        const ids = Object.keys(this.db.sent);
+        for (const id of ids.slice(0, Math.max(0, ids.length - 1000))) delete this.db.sent[id];
+        this.save();
+        this.scheduleScan();
     }
 
     composer() {
@@ -343,6 +375,7 @@ module.exports = class AutoTranslate {
             const [back, setBack] = React.useState("");
             const [status, setStatus] = React.useState("");
             const request = React.useRef(0);
+            state.source = source;
 
             const update = value => {
                 state.result = value;

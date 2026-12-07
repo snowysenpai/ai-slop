@@ -17,7 +17,7 @@ const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
 
 (async () => {
     const plugin = new Plugin();
-    plugin.db = {myLang: "tr", contacts: {}};
+    plugin.db = {myLang: "tr", contacts: {}, sent: {}};
 
     if (live) {
         const text = "Good morning <@123456789>, see https://example.com/a?b=1&c=2 :)\nUse `npm test` please <:wave:987654321>";
@@ -78,6 +78,15 @@ const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
     plugin.MessageActions = {sendMessage: async (...args) => args[3].nonce};
     await plugin.send("c", "こんにちは", "taslak");
     assert.equal(cleared, 1);
+
+    // gönderilen mesajın orijinali kimliğiyle saklanır
+    plugin.MessageActions = {sendMessage: async () => ({ok: true, body: {id: "1579000000000000001", content: "こんにちは"}})};
+    await plugin.send("c", "こんにちは", "", "selam");
+    assert.deepEqual(store["AutoTranslate.db"].sent["1579000000000000001"], {content: "こんにちは", original: "selam"});
+    for (let i = 0; i < 1005; i++) plugin.rememberOriginal({id: `15790000000001${String(i).padStart(5, "0")}`}, "x", "y");
+    assert.equal(Object.keys(plugin.db.sent).length, 1000);
+    assert.equal(plugin.db.sent["1579000000000000001"], undefined);
+
     plugin.MessageActions = {sendMessage: async () => { throw new TypeError("olmadı"); }};
     const logError = console.error;
     console.error = () => {};
