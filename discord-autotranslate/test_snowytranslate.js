@@ -1,5 +1,5 @@
-// Çalıştırma: node test_autotranslate.js         (ağ yok)
-//             node test_autotranslate.js --live  (Google'a örnek bir cümle yollar)
+// Çalıştırma: node test_snowytranslate.js         (ağ yok)
+//             node test_snowytranslate.js --live  (Google'a örnek bir cümle yollar)
 const assert = require("node:assert/strict");
 
 const store = {};
@@ -12,7 +12,7 @@ global.BdApi = {
     Net: {fetch: live ? fetch : async (url, options) => { sent = {url, options}; return {status: 200, json: async () => reply}; }}
 };
 
-const Plugin = require("./AutoTranslate.plugin.js");
+const Plugin = require("./SnowyTranslate.plugin.js");
 const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
 
 (async () => {
@@ -51,7 +51,7 @@ const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
     // kişi veritabanı
     plugin.scheduleScan = () => {};
     plugin.toggleContact({id: "5", username: "ali"});
-    assert.equal(store["AutoTranslate.db"].contacts["5"].name, "ali");
+    assert.equal(store["SnowyTranslate.db"].contacts["5"].name, "ali");
 
     // dil öğrenme: eski mesaj yeniyi ezmez, kısa mesaj sayılmaz
     const job = (messageId, text) => ({authorId: "5", messageId, text});
@@ -67,7 +67,7 @@ const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
     assert.equal(plugin.targetFor("c"), "ja");
 
     plugin.toggleContact({id: "5", username: "ali"});
-    assert.deepEqual(store["AutoTranslate.db"].contacts, {});
+    assert.deepEqual(store["SnowyTranslate.db"].contacts, {});
 
     // gönderme: taslak yalnızca başarılı gönderimden sonra silinir
     let cleared = 0;
@@ -82,7 +82,7 @@ const {protect, restore, hasLetters, parseResponse, isNewer} = Plugin.internals;
     // gönderilen mesajın orijinali kimliğiyle saklanır
     plugin.MessageActions = {sendMessage: async () => ({ok: true, body: {id: "1579000000000000001", content: "こんにちは"}})};
     await plugin.send("c", "こんにちは", "", "selam");
-    assert.deepEqual(store["AutoTranslate.db"].sent["1579000000000000001"], {content: "こんにちは", original: "selam"});
+    assert.deepEqual(store["SnowyTranslate.db"].sent["1579000000000000001"], {content: "こんにちは", original: "selam"});
     for (let i = 0; i < 1005; i++) plugin.rememberOriginal({id: `15790000000001${String(i).padStart(5, "0")}`}, "x", "y");
     assert.equal(Object.keys(plugin.db.sent).length, 1000);
     assert.equal(plugin.db.sent["1579000000000000001"], undefined);

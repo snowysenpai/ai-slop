@@ -1,11 +1,11 @@
 /**
- * @name AutoTranslate
+ * @name SnowyTranslate
  * @author snowysenpai
- * @version 0.2.0
+ * @version 0.3.0
  * @description Seçtiğin kişilerin mesajlarını otomatik çevirir; kendi mesajını gönderilmeden önce çevirip kontrol etmeni sağlar (Google Translate).
  */
 
-const NAME = "AutoTranslate";
+const NAME = "SnowyTranslate";
 const ENDPOINT = "https://translate.googleapis.com/translate_a/single";
 const LANGUAGES = {
     tr: "Türkçe", en: "İngilizce", de: "Almanca", fr: "Fransızca", es: "İspanyolca", it: "İtalyanca",
@@ -48,7 +48,7 @@ function parseResponse(body) {
 
 const isNewer = (id, than) => !than || BigInt(id) > BigInt(than);
 
-module.exports = class AutoTranslate {
+module.exports = class SnowyTranslate {
     start() {
         this.running = true;
         this.db = {myLang: "tr", contacts: {}, sent: {}, ...(BdApi.Data.load(NAME, "db") || {})};
