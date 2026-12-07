@@ -6,7 +6,7 @@ Colors the RGB keyboard by **CPU package temperature**:
 |---|---|---|---|---|---|---|---|
 | Color | ice blue | cyan | green | yellow | orange | red | blinking red |
 
-Reads `coretemp` (fast, about 1 update per second) instead of the EC. The keyboard is only rewritten when the smoothed temperature moves by 2 °C or more. Each LED write costs several slow EC calls, and writing on every tick caused an EC interrupt storm (see the main README). The brightness you pick with the Fn keys is kept. The original color is restored on exit.
+Reads `coretemp` (fast, about 1 update per second) instead of the EC. The keyboard is only rewritten when the smoothed temperature moves by 2 °C or more. Each LED write costs several slow EC calls, and writing on every tick caused an EC interrupt storm (see [MONSTER.md](../MONSTER.md#things-we-learned-about-this-laptop)). The brightness you pick with the Fn keys is kept. The original color is restored on exit.
 
 Requires the [`monster_abra` driver](../monster-abra-driver) for the `monster:rgb:kbd_backlight` LED. Runs as root, because LED sysfs files are root-writable.
 

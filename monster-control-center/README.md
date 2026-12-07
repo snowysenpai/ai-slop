@@ -15,7 +15,7 @@ A small root daemon (`com.snowy.MonsterControlCenter` on the system bus) does ev
 
 - **Keyboard LED:** the daemon (including the Thermal effect, which replaces [`thermal-keyboard`](../thermal-keyboard))
 - **Fans:** the [`fan-curve`](../fan-curve) service. The app only edits its presets and `/etc/monster-fancurve.json`
-- **Mode:** power-profiles / tuned-ppd. The app never reads `/sys/firmware/acpi/platform_profile` (see the main README for why)
+- **Mode:** power-profiles / tuned-ppd. The app never reads `/sys/firmware/acpi/platform_profile` (see [MONSTER.md](../MONSTER.md#things-we-learned-about-this-laptop) for why)
 
 The daemon starts at boot and restores the saved keyboard brightness, colour and effect. KDE turns the keyboard off when the lid closes or the laptop sleeps but doesn't always turn it back on, so the daemon restores the saved brightness after waking up or opening the lid if it was left at 0. A freshly loaded driver starts the keyboard at brightness 0, so the driver's `install.sh` restarts the daemon after reloading the module. Only members of the `wheel` group may talk to the daemon.
 
