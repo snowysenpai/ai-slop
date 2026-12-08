@@ -13,7 +13,7 @@ global.BdApi = {
 };
 
 const Plugin = require("./SnowyTranslate.plugin.js");
-const {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff} = Plugin.internals;
+const {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff, inScript} = Plugin.internals;
 
 (async () => {
     const plugin = new Plugin();
@@ -208,6 +208,38 @@ const {protect, restore, hasLetters, parseResponse, isNewer, hash, backoff} = Pl
     await plugin.send("konu", "はい", "taslak");
     assert.equal(cleared, before + 1);
     delete global.document;
+
+    // yanlış dil yakalanır (Japonca istenip Korece gelmesi gibi)
+    assert.equal(inScript("1주차만 넘기면 돼, 그 다음부터는", "ja"), false);
+    assert.equal(inScript("最初の週が大事だよ <@5>", "ja"), true);
+    assert.equal(inScript("League of Legendsやろう", "ja"), true);
+    assert.equal(inScript("sure, let's play", "ja"), false);
+    assert.equal(inScript("1주차만 넘기면 돼", "ko"), true);
+    assert.equal(inScript("Yarın görüşürüz", "tr"), true);
+    assert.equal(inScript("また明日", "en"), false);
+    assert.equal(inScript("👍 123 https://x.y", "ja"), true);
+
+    // Gemini yanlış dilde yazarsa bir kez daha denenir, sonra yedek çeviriye düşülür
+    const outgoing = new Plugin();
+    outgoing.db = {geminiKey: "test"};
+    outgoing.translate = async () => ({text: "こんにちは"});
+    let answers = ["안녕하세요", "やあ"], calls = 0;
+    outgoing.geminiRequest = async () => answers[calls++];
+    assert.deepEqual(await outgoing.translateOutgoing("selam", "ja", "samimi"), {text: "やあ", note: "Gemini ile çevrildi"});
+    assert.equal(calls, 2);
+    answers = ["안녕", "안녕"];
+    calls = 0;
+    const keepError = console.error;
+    console.error = () => {};
+    const backup = await outgoing.translateOutgoing("selam", "ja", "samimi");
+    console.error = keepError;
+    assert.equal(backup.text, "こんにちは");
+    assert.match(backup.note, /yanlış dilde/);
+    assert.equal(calls, 2);
+    // "Normal" seçilince Gemini'ye hiç gidilmez
+    calls = 0;
+    assert.deepEqual(await outgoing.translateOutgoing("selam", "ja", "samimi", "normal"), {text: "こんにちは", note: "Google ile çevrildi"});
+    assert.equal(calls, 0);
 
     console.log("tüm testler geçti");
 })();
