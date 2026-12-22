@@ -12,6 +12,7 @@ No roadmap, no theme, no promises. If something here is useful to you, great. It
 |---|---|
 | [`discord-autotranslate/`](discord-autotranslate) | BetterDiscord plugin: auto-translates the messages of people you pick, and lets you translate and check your own message before sending (Google or Azure; optional Gemini for your own messages) |
 | [`discord-theme/`](discord-theme) | SnowyGlass, a BetterDiscord theme: frosted glass, neon accents, your own wallpaper and falling snow |
+| [`task-manager-ubuntu/`](task-manager-ubuntu) | Task Manager: a system monitor for Linux with the look of the Windows 11 Task Manager, including per-thread CPU graphs and kernel times (Rust, GTK 4) |
 | [Monster Abra A5 tools](MONSTER.md) | Linux kernel driver, control center, OSD, panel widget and other helpers for my gaming laptop |
 
 ## Before you try anything
@@ -32,6 +33,7 @@ Yol haritası yok, ortak bir konu yok, söz de yok. İşine yarayan bir şey ç�
 
 - **[`discord-autotranslate/`](discord-autotranslate)**: BetterDiscord eklentisi. Seçtiğin kişilerin mesajlarını otomatik çevirir; kendi mesajını göndermeden önce çevirip kontrol edebilirsin (Google ya da Azure; kendi mesajların için isteğe bağlı Gemini).
 - **[`discord-theme/`](discord-theme)**: SnowyGlass, BetterDiscord teması. Buzlu cam, neon vurgular, kendi duvar kâğıdın ve kar efekti.
+- **[`task-manager-ubuntu/`](task-manager-ubuntu)**: Görev Yöneticisi. Windows 11 Görev Yöneticisi görünümünde Linux sistem izleyicisi; thread başına CPU grafiği ve kernel zamanı da var (Rust, GTK 4).
 - **[Monster Abra A5 araçları](MONSTER.md#türkçe)**: Oyuncu laptopum için Linux kernel sürücüsü, kontrol merkezi, OSD, panel widget'ı ve küçük yardımcılar.
 
 Denemeden önce koda ve notlara bak. Monster araçları laptopun gömülü denetleyicisine yazıyor ve yalnızca tek bir modeli hedefliyor. BetterDiscord gibi istemci değişiklikleri Discord'un hizmet şartlarına aykırıdır; çevirici de çevirdiği metni ayarladığın hizmete (Azure, Google Cloud ya da Gemini), anahtar yoksa Google'ın resmi olmayan bir uç noktasına gönderir.
