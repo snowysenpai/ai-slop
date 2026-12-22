@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Name[tr]=Görev Yöneticisi
+Comment=See and control processes, performance, startup apps and services
+Comment[tr]=Süreçleri, performansı, başlangıç uygulamalarını ve hizmetleri gör ve yönet
+Exec=task-manager-ubuntu
+Icon=org.snowytr.TaskManagerUbuntu
+Categories=System;Monitor;
+Keywords=process;cpu;memory;gpu;kill;görev;yönetici;süreç;
+StartupNotify=true
