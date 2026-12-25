@@ -1,0 +1,45 @@
+#!/bin/sh
+# Starts the Snowy desktop from the login screen. What it prints ends up in ~/.local/state/snowy/session.log.
+
+log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/snowy"
+mkdir -p "$log_dir"
+[ -f "$log_dir/session.log" ] && mv -f "$log_dir/session.log" "$log_dir/session.old.log"
+exec >"$log_dir/session.log" 2>&1
+
+# Left over from the login screen, these would make the compositor open as a window.
+unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET
+
+export XDG_CURRENT_DESKTOP=Snowy XDG_SESSION_DESKTOP=snowy XDG_SESSION_TYPE=wayland
+if command -v kwalletd6 >/dev/null; then
+    # Where KDE is installed too, the second name keeps its programs and their settings working, and lets browsers find
+    # their saved logins in KWallet.
+    export XDG_CURRENT_DESKTOP=Snowy:KDE KDE_SESSION_VERSION=6 XDG_MENU_PREFIX=plasma-
+    export XDG_CONFIG_DIRS="$HOME/.config/kdedefaults:${XDG_CONFIG_DIRS:-/etc/xdg}"
+fi
+export ELECTRON_OZONE_PLATFORM_HINT=auto
+# Mouse pointers and window buttons as in Windows, for this session only. Without them, everything looks as in KDE.
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+"$(dirname "$0")/snowy-theme" --share
+if timeout 10 "$(dirname "$0")/snowy-theme" "$data"; then
+    export XCURSOR_THEME=Snowy DCONF_PROFILE="$data/snowy/dconf/profile"
+elif [ -z "$XCURSOR_THEME" ]; then
+    XCURSOR_THEME=$(sed -n 's/^cursorTheme=//p' "$HOME/.config/kcminputrc" "$HOME/.config/kdedefaults/kcminputrc" 2>/dev/null | head -n 1)
+    [ -n "$XCURSOR_THEME" ] && export XCURSOR_THEME
+fi
+if [ -S "$XDG_RUNTIME_DIR/ssh-agent.socket" ]; then
+    export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+fi
+
+"$(dirname "$0")/snowy-compositor"
+code=$?
+echo "the compositor ended with code $code"
+# What was changed meanwhile, for the login screen that comes next.
+"$(dirname "$0")/snowy-theme" --share
+
+# Also after a crash: the next session, KDE for example, must not inherit any of this.
+systemctl --user stop snowy-session.target
+systemctl --user unset-environment DISPLAY WAYLAND_DISPLAY SNOWY_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
+    KDE_SESSION_VERSION XDG_MENU_PREFIX XDG_CONFIG_DIRS XCURSOR_THEME XCURSOR_SIZE ELECTRON_OZONE_PLATFORM_HINT DCONF_PROFILE
+# D-Bus cannot forget a name, but the usual profile changes nothing.
+[ -z "$DCONF_PROFILE" ] || [ ! -f /etc/dconf/profile/user ] || dbus-update-activation-environment DCONF_PROFILE=/etc/dconf/profile/user
+exit "$code"

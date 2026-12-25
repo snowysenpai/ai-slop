@@ -1,0 +1,10 @@
+[package]
+name = "snowy-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Look and small helpers shared by the programs of the Snowy desktop"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
+serde_json.workspace = true

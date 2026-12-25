@@ -1,0 +1,33 @@
+window.dim { background: rgba(0, 0, 0, .62); }
+window.consent { background: none; }
+.window { background: #2b2b2b; border: 1px solid #4a4a4a; border-radius: 8px; box-shadow: 0 12px 40px rgba(0, 0, 0, .55); }
+.head { background: #202020; }
+.bar-title { padding: 0 0 0 16px; }
+.window-button { min-height: 34px; }
+.question { font-size: 20px; font-weight: 600; padding: 8px 24px 20px 24px; }
+.body { padding: 20px 24px 24px 24px; }
+.shield { color: #4cc2ff; }
+.name { font-size: 16px; font-weight: 600; }
+.about, .detail { color: #c4c4c4; }
+.more { margin: 16px 0 0 -6px; padding: 5px 6px; }
+.more:hover { background: #363636; }
+.link, .more widget { color: #4cc2ff; }
+.details { padding: 8px 0 0 0; }
+.detail { padding: 3px 0; }
+.person { margin: 18px 0 8px 0; }
+.user { font-size: 14px; font-weight: 600; }
+passwordentry { background: #1f1f1f; border: 1px solid #454545; border-bottom: 2px solid #4cc2ff; border-radius: 4px; box-shadow: none;
+    min-height: 32px; padding: 0 10px; }
+passwordentry, passwordentry text { font-size: 14px; }
+passwordentry text { background: none; }
+.message { margin-top: 10px; }
+.message.bad { color: #ff99a4; }
+.buttons { margin-top: 24px; }
+.buttons button { min-height: 32px; background: #3a3a3a; border: 1px solid #484848; font-size: 14px; }
+.buttons button label { font-size: 14px; }
+.buttons button:hover { background: #424242; }
+.buttons .yes { background: #4cc2ff; border-color: #4cc2ff; }
+.buttons .yes label { color: #000; }
+.buttons .yes:hover { background: #47b1e8; }
+.buttons .yes:disabled { background: #434343; border-color: #434343; }
+.buttons .yes:disabled label { color: #9a9a9a; }

@@ -1,0 +1,13 @@
+[package]
+name = "snowy-lock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Lock screen of the Snowy desktop"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
+gtk4-session-lock = "0.1"
+libloading = "0.8"
+serde_json.workspace = true
+snowy-ui = { path = "../ui" }

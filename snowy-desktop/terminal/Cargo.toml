@@ -1,0 +1,13 @@
+[package]
+name = "snowy-terminal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Terminal of the Snowy desktop"
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
+snowy-ui = { path = "../ui" }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+vte = { package = "vte4", version = "0.8", features = ["v0_76"] }

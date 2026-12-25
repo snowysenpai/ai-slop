@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=File Explorer
+Name[tr]=Dosya Gezgini
+Comment=Browse and manage files
+Comment[tr]=Dosyalara göz atın ve onları yönetin
+Exec=@BIN@/snowy-explorer %U
+Icon=system-file-manager
+StartupWMClass=org.snowytr.SnowyExplorer
+Categories=System;FileManager;
+Keywords=explorer;files;folders;file manager;dosyalar;klasör;gezgin;dosya yöneticisi;

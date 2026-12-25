@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs the desktop that was chosen on the login screen inside a login shell, so ~/.bash_profile and the like count.
+case "$SHELL" in
+    */bash|*/zsh) exec "$SHELL" -l -c 'exec "$@"' snowy-start "$@" ;;
+    *) exec "$@" ;;
+esac

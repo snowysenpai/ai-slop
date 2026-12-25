@@ -1,0 +1,20 @@
+window.lock { background: #0b1f36; }
+.dim { background: rgba(0, 0, 0, .3); }
+.clock { margin-top: 110px; }
+.time { font-size: 112px; font-weight: 600; }
+.date { font-size: 26px; font-weight: 600; }
+.avatar { background: #f2f2f2; border-radius: 90px; min-width: 180px; min-height: 180px; }
+.avatar widget { color: #777; }
+.name { font-size: 30px; font-weight: 600; margin: 22px 0 24px 0; }
+.password { background: rgba(20, 20, 20, .72); border: 1px solid rgba(255, 255, 255, .32); border-bottom: 2px solid #4cc2ff; border-radius: 5px;
+    min-width: 290px; min-height: 34px; }
+.password passwordentry { background: none; border: none; box-shadow: none; min-height: 32px; padding: 0 10px; font-size: 14px; }
+.password text { background: none; font-size: 14px; }
+.go { min-width: 36px; min-height: 32px; }
+.go:hover { background: rgba(255, 255, 255, .16); }
+.message { font-size: 14px; margin-top: 18px; min-height: 40px; }
+.corner { margin: 0 28px 28px 28px; }
+.tool, .person { min-height: 40px; min-width: 24px; padding: 0 12px; font-size: 14px; border-radius: 5px; }
+.tool:hover, .person:hover, .person.on { background: rgba(255, 255, 255, .16); }
+.person { min-width: 180px; }
+.sheet { margin: 0 28px 80px 0; padding: 4px; border-radius: 8px; background: rgba(32, 32, 32, .94); border: 1px solid rgba(255, 255, 255, .12); }

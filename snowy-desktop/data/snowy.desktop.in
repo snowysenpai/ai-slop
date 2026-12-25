@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Snowy
+Comment=Windows 11 style desktop written from scratch
+Exec=@BIN@/snowy-session
+TryExec=@BIN@/snowy-session
+Type=Application
+DesktopNames=Snowy;KDE;

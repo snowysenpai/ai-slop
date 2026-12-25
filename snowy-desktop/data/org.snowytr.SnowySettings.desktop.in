@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Name[tr]=Ayarlar
+Comment=Change how this computer looks and works
+Comment[tr]=Bilgisayarın görünümünü ve çalışmasını değiştirin
+Exec=@BIN@/snowy-settings
+Icon=preferences-system
+Categories=System;Settings;
+Keywords=settings;control panel;display;wallpaper;taskbar;ayarlar;denetim masası;ekran;duvar kağıdı;görev çubuğu;
+StartupNotify=true
+StartupWMClass=org.snowytr.SnowySettings

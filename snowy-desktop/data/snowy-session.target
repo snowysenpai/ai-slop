@@ -1,0 +1,6 @@
+[Unit]
+Description=Snowy desktop session
+# Portals and other helpers only run while a graphical session is up.
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

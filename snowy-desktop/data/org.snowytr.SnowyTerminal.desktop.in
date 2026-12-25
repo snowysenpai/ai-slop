@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Comment=PowerShell and other command lines
+Comment[tr]=PowerShell ve diğer komut satırları
+Exec=@BIN@/snowy-terminal
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+Keywords=terminal;powershell;pwsh;shell;bash;command;prompt;komut;uçbirim;
+StartupNotify=true
+StartupWMClass=org.snowytr.SnowyTerminal

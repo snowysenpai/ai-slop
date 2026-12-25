@@ -1,0 +1,162 @@
+/* `accent` and `on_accent` are defined by the program from the user's choice. */
+window.settings, window.dialog { background: #202020; }
+window.settings { border: 1px solid #333; }
+window.settings.maximized { border: none; }
+label { font-size: 14px; }
+.small { font-size: 12px; color: #cfcfcf; }
+.strong { font-weight: 600; }
+.accent-icon { color: #2f9be6; }
+
+.title-bar { min-height: 48px; }
+.title-left { margin-left: 4px; }
+.title-left .back { min-width: 40px; min-height: 36px; margin: 6px 0; }
+.back:hover, .flat:hover { background: #2d2d2d; }
+.back:disabled { color: #5d5d5d; }
+.app-name { font-size: 12px; margin-left: 5px; }
+.search { background: #2d2d2d; border: 1px solid #303030; border-radius: 16px; min-height: 30px; padding: 0 12px; }
+.search > text { font-size: 14px; margin-left: 12px; min-width: 460px; background: none; }
+.search > text placeholder { color: #cfcfcf; }
+.search:focus-within { border-color: #454545; box-shadow: inset 0 -1px @accent; }
+.found button { padding: 8px 12px; min-width: 440px; }
+.found button.first { background: #383838; }
+.found .nothing { margin: 8px 12px; }
+
+.navigation { padding: 9px 6px 16px 16px; min-width: 280px; }
+.who { padding: 0 0 26px 0; margin-bottom: 0; }
+.who:hover { background: none; }
+.avatar, .round { border-radius: 999px; }
+.avatar { background: #fafafa; }
+.avatar > widget { color: #8a8a8a; }
+.place { min-height: 36px; margin-bottom: 4px; }
+.place:hover, .place.on { background: #2d2d2d; }
+.place .mark { min-width: 3px; min-height: 16px; border-radius: 2px; margin-right: 7px; }
+.place.on .mark { background: @accent; }
+.place .name { margin-left: 14px; }
+
+.clamp { margin: 0 24px; }
+.title { margin: 7px 0 14px 0; }
+.title label { font-size: 28px; font-weight: 600; }
+.crumb { padding: 0; }
+.crumb label { color: #c5c5c5; }
+.crumb:hover label { color: #fff; }
+.title > widget { margin: 6px 12px 0 12px; color: #c5c5c5; }
+.page { padding: 4px 0 36px 0; }
+.page > * { margin-bottom: 4px; }
+.heading { font-weight: 600; margin: 28px 0 4px 0; }
+.page > .heading:first-child { margin-top: 0; }
+.hero { margin: 8px 0 24px 0; }
+.device { font-size: 16px; font-weight: 600; }
+.big { font-size: 18px; }
+.clock { font-size: 40px; font-weight: 600; }
+.nothing { color: #cfcfcf; margin: 16px; }
+
+.card { background: #2b2b2b; border: 1px solid #1d1d1d; border-radius: 4px; }
+.link:hover { background: #323232; }
+.link:active { background: #272727; }
+.row { min-height: 50px; padding: 8px 16px; }
+.row > * + * { margin-left: 16px; }
+.row > .icon { margin: 0 4px 0 2px; }
+.row > .flat + .flat { margin-left: 0; }
+.expander > .head { border-radius: 3px; }
+.sub { border-radius: 0; border-top: 1px solid #1d1d1d; }
+.expander .sub.row, .expander .sub .sub.row { padding: 6px 16px 6px 58px; min-height: 40px; }
+.expander .sub > .sub.row:first-child { border-top: none; }
+.details { padding: 16px 16px 20px 58px; }
+.choice { padding: 10px 16px 10px 58px; }
+.value, .details .value { color: #cfcfcf; }
+.usage { padding: 0 16px 14px 58px; }
+.usage progressbar trough { min-height: 6px; border-radius: 3px; background: #454545; border: none; }
+.usage progressbar progress { min-height: 6px; border-radius: 3px; background: @accent; border: none; }
+.app .row { min-height: 50px; }
+.bar { margin: 14px 0 8px 0; }
+
+.tiles { margin-top: 0; }
+.tile { padding: 20px 0 0 0; border-radius: 8px; }
+.tile > .tile-title { font-size: 18px; font-weight: 600; margin: 0 22px 10px 22px; }
+.tile > .small { margin: 0 22px 18px 22px; }
+.tile .row { min-height: 52px; padding: 8px 20px; }
+.plain:last-child { border-radius: 0 0 8px 8px; }
+
+.normal, .accent { padding: 5px 16px; min-width: 62px; min-height: 20px; border-radius: 4px; }
+.normal { background: #373737; border: 1px solid #3d3d3d; }
+.normal:hover { background: #3d3d3d; }
+.normal:active { background: #323232; }
+.accent { background: @accent; border: 1px solid alpha(white, .1); }
+.accent label { color: @on_accent; }
+.accent:hover { background: mix(@accent, #202020, .1); }
+.accent:active { background: mix(@accent, #202020, .2); }
+button:disabled { opacity: .5; }
+.text-link label { color: #99ebff; }
+.text-link:hover label { color: #cfcfcf; }
+.flat { min-width: 34px; min-height: 34px; }
+.flat > button { min-width: 34px; min-height: 34px; padding: 0; }
+.menu .choice { padding: 7px 12px; min-width: 140px; }
+
+switch { background: #272727; border: 1px solid #9f9f9f; border-radius: 10px; min-width: 38px; min-height: 18px; padding: 0; }
+switch:hover { background: #323232; }
+switch image { color: transparent; -gtk-icon-size: 1px; min-width: 0; min-height: 0; }
+switch slider { background: #cfcfcf; border: none; border-radius: 6px; min-width: 12px; min-height: 12px; margin: 3px; box-shadow: none; }
+switch:checked { background: @accent; border-color: @accent; }
+switch:checked slider { background: @on_accent; }
+switch:disabled { opacity: .4; }
+
+dropdown { min-height: 0; }
+dropdown > button { background: #373737; border: 1px solid #3d3d3d; border-radius: 4px; padding: 5px 11px; min-height: 20px; }
+dropdown > button:hover { background: #3d3d3d; }
+dropdown arrow { min-width: 14px; min-height: 14px; margin-left: 12px; }
+dropdown popover contents { background: #2c2c2c; border: 1px solid #454545; border-radius: 8px; padding: 4px; }
+dropdown listview { background: none; }
+dropdown listview row { padding: 7px 11px; border-radius: 4px; }
+dropdown listview row image { margin-left: 10px; }
+dropdown listview row:hover, dropdown listview row:selected { background: #383838; }
+entry, passwordentry { background: #2d2d2d; border: 1px solid #353535; border-bottom-color: #9a9a9a; border-radius: 4px; box-shadow: none; min-height: 30px; padding: 0 10px; }
+entry text, passwordentry text { font-size: 14px; }
+entry:focus-within, passwordentry:focus-within { background: #1f1f1f; border-bottom: 2px solid @accent; }
+entry placeholder { color: #cfcfcf; }
+selection { background: @accent; color: @on_accent; }
+scale { padding: 8px 6px; }
+scale highlight, scale slider { background: @accent; }
+scale highlight, progressbar progress { margin: 0; }
+checkbutton radio { background: #272727; border: 1px solid #9f9f9f; border-radius: 999px; padding: 0; min-width: 18px; min-height: 18px; margin-right: 10px; box-shadow: none; -gtk-icon-source: none; }
+checkbutton radio:checked { background: #1c1c1c; border: 5px solid @accent; min-width: 10px; min-height: 10px; }
+
+.alert { background: #442726; border: 1px solid #1d1d1d; border-radius: 4px; padding: 8px 8px 8px 16px; margin-bottom: 12px; }
+.alert > * + * { margin-left: 16px; }
+.alert > widget { color: #ff99a4; }
+.wrong { color: #ff99a4; }
+
+.preview { background: #000; border: 4px solid #000; border-radius: 8px; }
+.preview picture { border-radius: 4px; }
+.small-line { background: #b5b5b5; min-height: 1px; }
+.theme { border-radius: 4px; }
+.theme-window { background: rgba(32, 32, 32, .82); border-radius: 4px; margin: 0 4px 4px 0; }
+.themes { margin-left: 48px; }
+.small-window { background: #2b2b2b; border-radius: 4px; }
+.small-button { background: @accent; border-radius: 2px; min-width: 16px; min-height: 5px; margin: 6px; }
+.small-bar { background: #212121; min-height: 6px; }
+.thumbnail { border-radius: 4px; padding: 0; }
+flowboxchild { padding: 0; border-radius: 4px; }
+.swatch { border: 2px solid transparent; border-radius: 4px; padding: 0; }
+.swatch:hover { border-color: #9a9a9a; }
+.swatch.on { border-color: #fff; }
+.color { border-radius: 3px; }
+.check { background: #fff; border-radius: 0 0 0 4px; padding: 3px; }
+.check > widget { color: #000; }
+
+window.dialog { border: 1px solid #454545; border-radius: 8px; background: #2b2b2b; }
+.dialog-top { padding: 24px; }
+.dialog-title { font-size: 20px; font-weight: 600; margin-bottom: 12px; }
+.dialog-buttons { background: #202020; border-radius: 0 0 8px 8px; padding: 24px; }
+.code { font-size: 28px; font-weight: 600; }
+.pick { padding: 6px 10px; }
+.pick:hover { background: #383838; }
+/* GTK's own file and colour dialogs */
+.dialog-action-area { margin: 12px; }
+.dialog-action-area button, dialog headerbar button { background: #373737; border: 1px solid #3d3d3d; padding: 5px 16px; margin: 4px; }
+.dialog-action-area button:hover, dialog headerbar button:hover { background: #3d3d3d; }
+.work { padding: 14px 16px 16px 16px; }
+.work progressbar trough { min-height: 4px; border-radius: 2px; background: #454545; border: none; }
+.work progressbar progress { min-height: 4px; border-radius: 2px; background: @accent; border: none; }
+
+.displays { background: #191919; border: 1px solid #454545; border-radius: 4px; margin: 8px 0 4px 0; }
+.displays-buttons { margin: 0 40px 16px 40px; }

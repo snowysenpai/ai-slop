@@ -1,0 +1,15 @@
+[package]
+name = "snowy-explorer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "File Explorer of the Snowy desktop"
+
+[dependencies]
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
+rustix = { version = "1", features = ["fs"] }
+serde.workspace = true
+serde_json.workspace = true
+snowy-ui = { path = "../ui" }

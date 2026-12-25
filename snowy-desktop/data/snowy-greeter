@@ -1,0 +1,13 @@
+#!/bin/sh
+# The login screen. greetd runs it as its own user, who sees nothing of the home folders. Its messages: journalctl -t snowy-greeter
+here=$(dirname "$(readlink -f "$0")")
+unset DISPLAY WAYLAND_DISPLAY WAYLAND_SOCKET
+export SNOWY_GREETER=1 XDG_SESSION_TYPE=wayland XDG_CONFIG_HOME=/var/lib/snowy-greeter/config
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+if timeout 5 "$here/snowy-theme" "$data" >/dev/null 2>&1; then
+    export XCURSOR_THEME=Snowy
+fi
+if command -v systemd-cat >/dev/null; then
+    exec systemd-cat -t snowy-greeter "$here/snowy-compositor"
+fi
+exec "$here/snowy-compositor"
