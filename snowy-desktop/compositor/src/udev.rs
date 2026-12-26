@@ -3,6 +3,7 @@
 //! The card that drives the laptop's own screen draws everything. Screens on other cards get a copy, see `copy`.
 
 use std::collections::{BTreeMap, HashMap};
+use std::os::fd::{AsFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -83,6 +84,19 @@ struct Card {
     screens: Vec<Screen>,
     /// Everything plugged in, also what is not in use.
     found: Vec<connector::Info>,
+    /// Still shows what the login screen left.
+    kept: bool,
+}
+
+impl Card {
+    /// Clears the screens, for when what is there cannot simply be replaced.
+    fn begin_anew(&mut self) {
+        self.kept = false;
+        info!("{} starts anew", self.path.display());
+        if let Err(err) = self.manager.device_mut().reset_state() {
+            warn!("could not clear {}: {err}", self.path.display());
+        }
+    }
 }
 
 pub struct Hardware {
@@ -108,6 +122,12 @@ impl Hardware {
                 }
             }
         }
+    }
+
+    /// Another hold on the connection to each card that shows something.
+    pub fn connections(&self) -> Vec<OwnedFd> {
+        let cards = self.cards.iter().filter(|card| !card.screens.is_empty());
+        cards.filter_map(|card| card.manager.device().device_fd().as_fd().try_clone_to_owned().ok()).collect()
     }
 
     fn screen(&mut self, card: u64, crtc: crtc::Handle) -> Option<&mut Screen> {
@@ -312,13 +332,33 @@ fn free_crtc(drm: &DrmDevice, connector: &connector::Info, used: &[crtc::Handle]
     })
 }
 
-/// Opens a graphics card with a renderer of its own.
-fn open_card(session: &mut LibSeatSession, handle: &LoopHandle<'static, Snowy>, path: &Path) -> Result<(Card, DrmNode)> {
+/// Whether a card already shows a picture on exactly the screens it should, in the same way.
+fn as_planned(card: &Card, plans: &HashMap<String, (DrmMode, bool)>) -> bool {
+    let drm = card.manager.device();
+    let mut used = Vec::new();
+    for connector in &card.found {
+        let Some((mode, _)) = plans.get(&name_of(connector)) else { continue };
+        let Some(crtc) = free_crtc(drm, connector, &used) else { return false };
+        let encoder = connector.current_encoder().and_then(|encoder| drm.get_encoder(encoder).ok());
+        let same = |now: DrmMode| (now.size(), now.clock(), now.hsync(), now.vsync()) == (mode.size(), mode.clock(), mode.hsync(), mode.vsync());
+        let shows = drm.get_crtc(crtc).ok().and_then(|crtc| crtc.mode()).is_some_and(same);
+        if encoder.and_then(|encoder| encoder.crtc()) != Some(crtc) || !shows {
+            return false;
+        }
+        used.push(crtc);
+    }
+    // And nothing on any other.
+    let Ok(resources) = drm.resource_handles() else { return false };
+    resources.crtcs().iter().all(|c| used.contains(c) || drm.get_crtc(*c).is_ok_and(|c| c.mode().is_none()))
+}
+
+/// Opens a graphics card with a renderer of its own. `kept` leaves on the screens what is there.
+fn open_card(session: &mut LibSeatSession, handle: &LoopHandle<'static, Snowy>, path: &Path, kept: bool) -> Result<(Card, DrmNode)> {
     info!("using {}", path.display());
     let id = stat(path)?.st_rdev;
     let fd = session.open(path, OFlags::RDWR | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK)?;
     let fd = DrmDeviceFd::new(DeviceFd::from(fd));
-    let (drm, events) = DrmDevice::new(fd.clone(), true)?;
+    let (drm, events) = DrmDevice::new(fd.clone(), !kept)?;
     let gbm = GbmDevice::new(fd)?;
     // SAFETY: the display is created once, from a device that stays open for as long as the renderer.
     let renderer = unsafe { GlesRenderer::new(EGLContext::new(&EGLDisplay::new(gbm.clone())?)?)? };
@@ -343,7 +383,7 @@ fn open_card(session: &mut LibSeatSession, handle: &LoopHandle<'static, Snowy>, 
         }
         DrmEvent::Error(err) => error!("graphics card: {err}"),
     })?;
-    Ok((Card { id, path: path.to_owned(), manager, renderer: Some(renderer), screens: Vec::new(), found: Vec::new() }, render_node))
+    Ok((Card { id, path: path.to_owned(), manager, renderer: Some(renderer), screens: Vec::new(), found: Vec::new(), kept }, render_node))
 }
 
 /// Starts showing a picture on a screen. `main` is the renderer that everything shares.
@@ -381,6 +421,38 @@ fn open_screen(card: &mut Card, main: &mut GlesRenderer, connector: &connector::
     )?;
     let frame = Duration::from_secs_f64(1000.0 / f64::from(wl_mode.refresh.max(1000)));
     Ok(Screen { crtc, connector: connector.handle(), target, output, mode, mirror, frame, drawing: Drawing::Idle, copy, profile: None, colors: None })
+}
+
+/// Clears those cards whose picture from the login screen cannot simply be replaced.
+fn take_over(state: &mut Snowy) {
+    let layout = state.layout.clone();
+    let Backend::Hardware(hardware) = &mut state.backend else { return };
+    for card in &mut hardware.cards {
+        card.found = connected(card.manager.device());
+    }
+    let plans = plan(&layout, &hardware.cards.iter().flat_map(|c| &c.found).collect::<Vec<_>>());
+    for card in &mut hardware.cards {
+        if as_planned(card, &plans) {
+            info!("{} keeps the picture of the login screen", card.path.display());
+        } else {
+            card.begin_anew();
+        }
+    }
+}
+
+/// Clears the cards that could not open every screen on top of the old picture. Returns whether to try once more.
+fn again(state: &mut Snowy) -> bool {
+    let layout = state.layout.clone();
+    let Backend::Hardware(hardware) = &mut state.backend else { return false };
+    let plans = plan(&layout, &hardware.cards.iter().flat_map(|c| &c.found).collect::<Vec<_>>());
+    let mut any = false;
+    for card in hardware.cards.iter_mut().filter(|card| card.kept) {
+        if card.screens.len() < card.found.iter().filter(|c| plans.contains_key(&name_of(c))).count() {
+            card.begin_anew();
+            any = true;
+        }
+    }
+    any
 }
 
 /// Opens screens that were plugged in and forgets those that are gone.
@@ -453,7 +525,7 @@ pub fn scan(state: &mut Snowy, only: Option<u64>) {
     }
 }
 
-pub fn init(event_loop: &EventLoop<'static, Snowy>, state: &mut Snowy) -> Result<()> {
+pub fn init(event_loop: &EventLoop<'static, Snowy>, state: &mut Snowy, kept: bool) -> Result<()> {
     let handle = event_loop.handle();
     let (mut session, notifier) = LibSeatSession::new()?;
     let seat = session.seat();
@@ -461,7 +533,7 @@ pub fn init(event_loop: &EventLoop<'static, Snowy>, state: &mut Snowy) -> Result
         Some(path) => path.into(),
         None => primary_gpu(&seat)?.ok_or("no graphics card found")?,
     };
-    let (mut main, render_node) = open_card(&mut session, &handle, &path)?;
+    let (mut main, render_node) = open_card(&mut session, &handle, &path, kept)?;
     let renderer = main.renderer.take().ok_or("the graphics card cannot draw")?;
     state.shm_state.update_formats(renderer.shm_formats());
     let feedback = DmabufFeedbackBuilder::new(render_node.dev_id(), renderer.dmabuf_formats()).build()?;
@@ -471,14 +543,20 @@ pub fn init(event_loop: &EventLoop<'static, Snowy>, state: &mut Snowy) -> Result
     // SNOWY_ONE_CARD=1 leaves other cards alone, in case one of them makes trouble.
     if std::env::var_os("SNOWY_ONE_CARD").is_none() {
         for other in all_gpus(&seat)?.into_iter().filter(|p| *p != path) {
-            match open_card(&mut session, &handle, &other) {
+            match open_card(&mut session, &handle, &other, kept) {
                 Ok((card, _)) => cards.push(card),
                 Err(err) => warn!("not using {}: {err}", other.display()),
             }
         }
     }
     state.backend = Backend::Hardware(Box::new(Hardware { session: session.clone(), renderer, cards, keyboards: Vec::new() }));
+    if kept {
+        take_over(state);
+    }
     scan(state, None);
+    if kept && again(state) {
+        scan(state, None);
+    }
     if state.output().is_none() {
         return Err("no screen is connected".into());
     }
@@ -579,20 +657,43 @@ fn shown(state: &mut Snowy, card: u64, crtc: crtc::Handle) {
 }
 
 fn draw(state: &mut Snowy, card: u64, crtc: crtc::Handle) {
+    let main = state.output();
+    if let Backend::Hardware(hardware) = &mut state.backend {
+        let shown = hardware.screen(card, crtc).map(|s| main.filter(|_| s.mirror).unwrap_or_else(|| s.output.clone()));
+        if shown.is_some_and(|output| state.awaited(&output)) {
+            // What the login screen left stays until there is something to replace it.
+            if let Backend::Hardware(hardware) = &mut state.backend {
+                if let Some(screen) = hardware.screen(card, crtc).filter(|s| s.drawing == Drawing::Queued) {
+                    screen.drawing = Drawing::Idle;
+                }
+            }
+            return;
+        }
+    }
     // Taken out, so that the rest of the state can be read while drawing.
     let mut backend = std::mem::replace(&mut state.backend, Backend::Starting);
     let mut drawn = None;
     if let Backend::Hardware(hardware) = &mut backend {
         let Hardware { renderer, cards, .. } = &mut **hardware;
         if let Some(card) = cards.iter_mut().find(|c| c.id == card) {
-            let Card { screens, renderer: own, .. } = card;
+            let mut failed = false;
+            // Later on, a picture that fails has other reasons.
+            let kept = card.kept && state.started.elapsed() < Duration::from_secs(15);
+            let Card { screens, renderer: own, .. } = &mut *card;
             if let Some(screen) = screens.iter_mut().find(|s| s.crtc == crtc && s.drawing == Drawing::Queued) {
                 let queued = draw_screen(state, renderer, own.as_mut(), screen).unwrap_or_else(|err| {
                     warn!("could not draw on {}: {err}", screen.output.name());
+                    failed = true;
                     false
                 });
                 screen.drawing = Drawing::Showing { again: state.moving() };
+                if failed && kept {
+                    screen.drawing = Drawing::Showing { again: true };
+                }
                 drawn = Some((queued, screen.frame, screen.output.clone()));
+            }
+            if failed && kept {
+                card.begin_anew();
             }
         }
     }
@@ -614,13 +715,15 @@ fn draw(state: &mut Snowy, card: u64, crtc: crtc::Handle) {
 /// Returns whether there is a new picture, which the card reports once it is on the screen.
 fn draw_screen(state: &mut Snowy, main: &mut GlesRenderer, own: Option<&mut GlesRenderer>, screen: &mut Screen) -> Result<bool> {
     let shown = state.output().filter(|_| screen.mirror).unwrap_or_else(|| screen.output.clone());
+    // In one piece, so that nothing is left behind that the session does not know of.
+    let flags = if state.leaving { FrameFlags::empty() } else { FrameFlags::DEFAULT };
     let elements = state.scene().elements(main, &shown, true);
     let empty = match (&mut screen.copy, own) {
         (Some(copy), Some(own)) => {
             let picture = copy.draw(main, own, &elements)?;
-            screen.target.render_frame(own, &[picture], BACKGROUND, FrameFlags::DEFAULT)?.is_empty
+            screen.target.render_frame(own, &[picture], BACKGROUND, flags)?.is_empty
         }
-        _ => screen.target.render_frame(main, &elements, BACKGROUND, FrameFlags::DEFAULT)?.is_empty,
+        _ => screen.target.render_frame(main, &elements, BACKGROUND, flags)?.is_empty,
     };
     if !empty {
         screen.target.queue_frame(())?;

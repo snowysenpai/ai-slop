@@ -437,6 +437,18 @@ impl Window {
         tabs.iter().for_each(|t| action(&t.view));
     }
 
+    /// Shows the pinned folders anew in all windows.
+    pub fn pins_changed() {
+        // The menu that was used hangs at a row that goes away with this, so it has to be gone first.
+        glib::idle_add_local_once(|| {
+            for window in WINDOWS.with_borrow(Clone::clone) {
+                window.fill_places();
+                let tabs = window.tabs.borrow().clone();
+                tabs.iter().filter(|t| t.location() == Location::Home).for_each(|t| window.show(t, None));
+            }
+        });
+    }
+
     /// The same for this window only.
     pub fn each_own_view(&self, action: impl Fn(&Rc<View>)) {
         let tabs = self.tabs.borrow().clone();
@@ -776,8 +788,9 @@ impl Window {
             });
         }
         self.places.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        for known in known {
-            self.place(Location::Folder(known.file), known.name, true);
+        for file in places::quick() {
+            let location = Location::Folder(file);
+            self.place(location.clone(), &location.title(), true);
         }
         self.places.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
         self.place(Location::ThisPc, "This PC", false);

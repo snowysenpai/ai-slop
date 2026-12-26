@@ -1,9 +1,11 @@
 //! The lock screen: the time at first, then the password. The compositor hides everything before it starts this program
-//! and starts it again if it ends without unlocking. Started by greetd, it is the login screen.
+//! and starts it again if it ends without unlocking. Started by greetd, it is the login screen. With --welcome it only
+//! shows who signed in, until the compositor ends it because the desktop is there.
 
 mod greet;
 mod link;
 mod pam;
+mod ring;
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -11,6 +13,7 @@ use std::rc::Rc;
 
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
+use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use gtk4_session_lock::Instance;
 use greet::{Desktop, Person};
 use snowy_ui::glyph::{Glyph, PERSON, POWER, RIGHT};
@@ -22,6 +25,9 @@ struct Screen {
     date: gtk::Label,
     pages: gtk::Stack,
     entry: gtk::PasswordEntry,
+    /// The password box, or the ring while it is checked.
+    below: gtk::Stack,
+    corners: [gtk::Box; 2],
     message: gtk::Label,
     name: gtk::Label,
     avatar: gtk::Box,
@@ -29,6 +35,16 @@ struct Screen {
     language: gtk::Button,
     desktop: gtk::Button,
     sheet: gtk::Box,
+}
+
+impl Screen {
+    fn wait(&self, on: bool) {
+        self.below.set_visible_child_name(if on { "ring" } else { "password" });
+        self.sheet.set_visible(false);
+        for corner in &self.corners {
+            corner.set_visible(!on);
+        }
+    }
 }
 
 /// Who signs in to what. On the lock screen, only the user who locked it.
@@ -41,7 +57,7 @@ struct Choice {
 
 impl Choice {
     fn new() -> Self {
-        if !greet::active() {
+        if !greet::active() || welcoming() {
             let user = glib::user_name().to_string_lossy().into_owned();
             let real = Some(glib::real_name().to_string_lossy().into_owned()).filter(|n| !n.is_empty() && n != "Unknown");
             let person = Person { picture: picture_of(&user), real: real.unwrap_or_else(|| user.clone()), user };
@@ -153,9 +169,18 @@ fn build_screen(window: &gtk::Window, all: &Screens, choice: &Rc<Choice>, submit
     let row = gtk::Box::builder().css_classes(["password"]).build();
     row.append(&entry);
     row.append(&go);
-    login.append(&row);
+    let ask = gtk::Box::builder().orientation(gtk::Orientation::Vertical).build();
+    ask.append(&row);
     let message = gtk::Label::builder().css_classes(["message"]).wrap(true).max_width_chars(44).justify(gtk::Justification::Center).build();
-    login.append(&message);
+    ask.append(&message);
+    let wait = gtk::Box::builder().orientation(gtk::Orientation::Vertical).css_classes(["wait"]).build();
+    wait.append(&ring::ring(46));
+    wait.append(&gtk::Label::new(Some("Welcome")));
+    // Both take the same room, so that the picture and the name stay where they are.
+    let below = gtk::Stack::new();
+    below.add_named(&ask, Some("password"));
+    below.add_named(&wait, Some("ring"));
+    login.append(&below);
 
     let submit = Rc::new(submit);
     let pressed = submit.clone();
@@ -263,7 +288,7 @@ fn build_screen(window: &gtk::Window, all: &Screens, choice: &Rc<Choice>, submit
         }
     }));
     window.add_controller(click);
-    Screen { time, date, pages, entry, message, name, avatar: round, people, language, desktop, sheet }
+    Screen { time, date, pages, entry, below, corners: [people.clone(), tools], message, name, avatar: round, people, language, desktop, sheet }
 }
 
 type Screens = Rc<RefCell<Vec<Screen>>>;
@@ -295,6 +320,7 @@ fn submit(app: &gtk::Application, lock: &Instance, screens: &Screens, choice: &C
         for screen in screens.borrow().iter() {
             screen.message.set_label(text);
             screen.entry.set_sensitive(!busy);
+            screen.wait(busy);
             if busy {
                 screen.entry.set_text("");
             } else if screen.pages.visible_child_name().as_deref() == Some("login") {
@@ -302,7 +328,7 @@ fn submit(app: &gtk::Application, lock: &Instance, screens: &Screens, choice: &C
             }
         }
     };
-    say("Welcome", true);
+    say("", true);
     let (app, lock, screens) = (app.clone(), lock.clone(), screens.clone());
     let user = person.user.clone();
     let desktop = choice.desktops.get(choice.desktop.get()).cloned();
@@ -314,8 +340,12 @@ fn submit(app: &gtk::Application, lock: &Instance, screens: &Screens, choice: &C
         });
         let checked = checked.await;
         match checked.unwrap_or_else(|_| Err("The password could not be checked.".into())) {
-            // Stays locked: the desktop starts once this program and its compositor have ended.
-            Ok(()) if greet::active() => app.quit(),
+            // Stays locked: the desktop starts once this program and its compositor have ended. This one stays until then,
+            // as its picture would go with it.
+            Ok(()) if greet::active() => {
+                let wait = if link::leave() { 3 } else { 0 };
+                glib::timeout_add_seconds_local_once(wait, move || app.quit());
+            }
             Ok(()) => {
                 lock.unlock();
                 // The compositor has to hear about it before this program ends, or it would stay locked.
@@ -326,6 +356,7 @@ fn submit(app: &gtk::Application, lock: &Instance, screens: &Screens, choice: &C
             }
             Err(reason) => {
                 for screen in screens.borrow().iter() {
+                    screen.wait(false);
                     screen.message.set_label(&reason);
                     screen.entry.set_sensitive(true);
                 }
@@ -364,8 +395,44 @@ fn watch_language(screens: &Screens, keyboards: &Rc<RefCell<Keyboards>>) -> Rc<O
     }))
 }
 
+fn welcoming() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--welcome")
+}
+
+/// Covers every screen with what the login screen showed last.
+fn welcome(app: &gtk::Application) {
+    let choice = Rc::new(Choice::new());
+    let screens: Screens = Rc::default();
+    let monitors = gdk::Display::default().map(|display| display.monitors());
+    for monitor in monitors.iter().flat_map(|all| all.iter::<gdk::Monitor>()).flatten() {
+        let window = gtk::Window::builder().application(app).css_classes(["lock"]).build();
+        window.init_layer_shell();
+        window.set_namespace(Some("welcome"));
+        window.set_layer(Layer::Overlay);
+        window.set_monitor(Some(&monitor));
+        // What is typed too early goes nowhere.
+        window.set_keyboard_mode(KeyboardMode::Exclusive);
+        window.set_exclusive_zone(-1);
+        for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
+            window.set_anchor(edge, true);
+        }
+        let screen = build_screen(&window, &screens, &choice, |_| {});
+        screen.pages.set_transition_type(gtk::StackTransitionType::None);
+        screen.pages.set_visible_child_name("login");
+        screen.wait(true);
+        screens.borrow_mut().push(screen);
+        window.present();
+    }
+    show_person(&screens, &choice);
+    // The windows only know it weakly.
+    std::mem::forget((choice, screens));
+}
+
 fn build(app: &gtk::Application) {
     snowy_ui::init(include_str!("style.css"));
+    if welcoming() {
+        return welcome(app);
+    }
     let lock = Instance::new();
     let screens: Screens = Rc::default();
     let choice = Rc::new(Choice::new());
@@ -421,5 +488,6 @@ fn build(app: &gtk::Application) {
 fn main() -> glib::ExitCode {
     let app = gtk::Application::builder().application_id("org.snowytr.SnowyLock").flags(gio::ApplicationFlags::NON_UNIQUE).build();
     app.connect_activate(build);
-    app.run()
+    // GTK does not know our arguments.
+    app.run_with_args::<&str>(&[])
 }

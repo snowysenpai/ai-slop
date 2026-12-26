@@ -12,6 +12,7 @@ mod link;
 mod notify;
 mod osd;
 mod quick;
+mod show;
 mod snip;
 mod start;
 mod status;
@@ -22,6 +23,7 @@ mod tray;
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
+use std::time::Duration;
 
 use gtk::prelude::*;
 use gtk::{gdk, gio, glib};
@@ -179,6 +181,7 @@ fn build(app: &gtk::Application) {
     })).ok();
     let walls = Rc::new(RefCell::new(desktop::Desktops::default()));
     walls.borrow_mut().show(app, &shell);
+    show::serve();
     shell.tray.set(tray::Tray::start(app)).ok();
     shell.taskbars.arrange(app, &shell, &status);
     shell.switcher.set(switcher::Switcher::new(app)).ok();
@@ -236,6 +239,8 @@ fn build(app: &gtk::Application) {
     let watched = watch_config(app, &shell, walls.clone(), &notes, &status, &osd);
 
     let numbers: RefCell<Vec<String>> = RefCell::default();
+    let arranged = Rc::new(Cell::new(false));
+    tell_ready(app, arranged.clone());
     let app = app.clone();
     link::listen(move |event| {
         // Hold the monitors as well, which stop reporting when dropped.
@@ -268,6 +273,7 @@ fn build(app: &gtk::Application) {
                     shell.taskbars.arrange(&app, &shell, &status);
                     walls.borrow_mut().show(&app, &shell);
                 }
+                arranged.set(true);
             }
             Event::Identify => osd::identify(&app, &numbers.borrow()),
             Event::Touchpad(wish) => {
@@ -299,6 +305,38 @@ fn build(app: &gtk::Application) {
             }
             Event::Start => shell.toggle(shell.start.get().map(|s| &*s.flyout), None),
         }
+    });
+}
+
+/// Tells the compositor when every screen has its picture and its taskbar, so that it takes the welcome screen away.
+/// `arranged` turns true once the compositor told about the screens, as the windows are made anew for that.
+fn tell_ready(app: &gtk::Application, arranged: Rc<Cell<bool>>) {
+    let app = app.clone();
+    let mut known: Vec<(gtk::Window, Rc<Cell<u32>>)> = Vec::new();
+    glib::timeout_add_local(Duration::from_millis(30), move || {
+        if !arranged.get() {
+            return glib::ControlFlow::Continue;
+        }
+        let windows: Vec<gtk::Window> = app.windows().into_iter().filter(|w| w.is_visible()).collect();
+        known.retain(|(window, _)| windows.contains(window));
+        for window in windows {
+            if known.iter().any(|(w, _)| *w == window) {
+                continue;
+            }
+            let frames = Rc::new(Cell::new(0));
+            known.push((window.clone(), frames.clone()));
+            window.add_tick_callback(move |_, _| {
+                frames.set(frames.get() + 1);
+                if frames.get() < 3 { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
+            });
+        }
+        // The third frame begins after the first two were drawn.
+        if known.is_empty() || known.iter().any(|(_, frames)| frames.get() < 3) {
+            return glib::ControlFlow::Continue;
+        }
+        // For what is asked of other programs, such as the network.
+        glib::timeout_add_local_once(Duration::from_millis(200), || link::send(&link::Request::Ready));
+        glib::ControlFlow::Break
     });
 }
 

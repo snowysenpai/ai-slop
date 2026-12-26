@@ -913,7 +913,10 @@ impl View {
                 Err(_) => view.show_message(Some("This folder could not be read because of an error in the program.")),
             }
             // A folder where much happens is not read all the time.
-            glib::timeout_future(Duration::from_millis(150).max(begun.elapsed() * 4)).await;
+            // The first time can be slow only because the disk was asleep, so what changes then must not wait for long.
+            let took = begun.elapsed();
+            let rest = (took * 4).min(took.max(Duration::from_secs(1)));
+            glib::timeout_future(rest.max(Duration::from_millis(150))).await;
             if !cancel.is_cancelled() && view.scan.replace(Scan::Idle) == Scan::Again {
                 view.scan();
             }

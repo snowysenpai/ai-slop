@@ -18,11 +18,15 @@ pub struct Settings {
     pub picker_folder: Option<String>,
     /// Speed and time in the window that shows a copy.
     pub copy_details: bool,
+    /// Folders that were pinned to Quick access, as URIs.
+    pub pinned: Vec<String>,
+    /// The folders of the user that were taken out of it, by their Windows names.
+    pub unpinned: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { hidden_files: false, details_pane: false, mode: Mode::Details, picker_folder: None, copy_details: true }
+        Self { hidden_files: false, details_pane: false, mode: Mode::Details, picker_folder: None, copy_details: true, pinned: Vec::new(), unpinned: Vec::new() }
     }
 }
 
@@ -51,8 +55,23 @@ pub fn get() -> Settings {
     CURRENT.with_borrow(Clone::clone)
 }
 
+/// The window for other programs is a process of its own, so the pins may have changed in the file.
+pub fn pins() -> (Vec<String>, Vec<String>) {
+    CURRENT.with_borrow_mut(|s| {
+        read_pins(s);
+        (s.pinned.clone(), s.unpinned.clone())
+    })
+}
+
+fn read_pins(settings: &mut Settings) {
+    if let Some(now) = std::fs::read(path()).ok().and_then(|bytes| serde_json::from_slice::<Settings>(&bytes).ok()) {
+        (settings.pinned, settings.unpinned) = (now.pinned, now.unpinned);
+    }
+}
+
 pub fn change(change: impl FnOnce(&mut Settings)) {
     let settings = CURRENT.with_borrow_mut(|s| {
+        read_pins(s);
         change(s);
         s.clone()
     });

@@ -157,6 +157,8 @@ pub enum Request {
     Type(String),
     UseLayout(usize),
     SetNight(serde_json::Value),
+    /// The desktop is drawn.
+    Ready,
     Quit,
 }
 

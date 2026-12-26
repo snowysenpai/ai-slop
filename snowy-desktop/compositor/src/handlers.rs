@@ -58,7 +58,7 @@ use crate::grabs::{follow_resize, MoveGrab, ResizeGrab};
 use crate::state::{Backend, ClientState, Snowy};
 use crate::windows::Mode;
 
-fn has_picture(surface: &WlSurface) -> bool {
+pub fn has_picture(surface: &WlSurface) -> bool {
     with_renderer_surface_state(surface, |state| state.buffer().is_some()).unwrap_or(false)
 }
 

@@ -256,7 +256,7 @@ impl Snowy {
                 // The keyboard cannot go to another window before this is over.
                 chosen = true;
             }
-            if is_super && std::mem::take(&mut state.super_alone) && state.lock.is_none() && !state.asking() {
+            if is_super && std::mem::take(&mut state.super_alone) && state.lock.is_none() && state.welcome.is_none() && !state.asking() {
                 state.open_start();
             }
             FilterResult::Forward
@@ -270,7 +270,7 @@ impl Snowy {
     }
 
     fn run(&mut self, action: Action) {
-        if (self.lock.is_some() || self.asking()) && !action.harmless() {
+        if (self.lock.is_some() || self.welcome.is_some() || self.asking()) && !action.harmless() {
             return;
         }
         match action {

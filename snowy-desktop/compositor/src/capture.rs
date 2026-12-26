@@ -26,7 +26,7 @@ pub struct Shot {
 impl Snowy {
     /// Takes a picture of the screen in use. `cut` lets the user choose a part of it, or of any other screen.
     pub fn capture(&mut self, cut: bool) {
-        if self.lock.is_some() {
+        if self.lock.is_some() || self.welcome.is_some() {
             return;
         }
         let Some(front) = self.output_at_pointer() else { return };

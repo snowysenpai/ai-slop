@@ -1,5 +1,7 @@
 //! Menus that open at a button or at the pointer.
 
+use std::cell::RefCell;
+
 use gtk::prelude::*;
 use gtk::{gdk, glib, pango};
 use snowy_ui::glyph::Glyph;
@@ -28,6 +30,19 @@ impl Row {
             *enabled = on;
         }
         self
+    }
+}
+
+thread_local! {
+    static OPEN: RefCell<glib::WeakRef<gtk::Popover>> = RefCell::default();
+}
+
+/// Closes the menu that is open, if there is one.
+pub fn close() {
+    // Closing runs code that may come back here.
+    let open = OPEN.with_borrow(|open| open.upgrade());
+    if let Some(popover) = open.filter(|popover| popover.is_visible()) {
+        popover.popdown();
     }
 }
 
@@ -79,5 +94,8 @@ pub fn open(parent: &impl IsA<gtk::Widget>, at: Option<(f64, f64)>, rows: Vec<Ro
         // GTK still uses it while this signal runs.
         glib::idle_add_local_once(move || popover.unparent());
     });
+    // GTK does not show a second one beside it, and then takes the window for one with a menu open.
+    close();
+    OPEN.with_borrow(|open| open.set(Some(&popover)));
     popover.popup();
 }

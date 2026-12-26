@@ -81,6 +81,18 @@ impl Window {
         })
     }
 
+    /// Pins folders to Quick access, or takes them out if all of them are there.
+    fn pin_row(self: &Rc<Self>, folders: Vec<gio::File>) -> Row {
+        let pinned = places::quick();
+        let on = !folders.iter().all(|f| pinned.iter().any(|p| p.equal(f)));
+        let able = !folders.is_empty() && folders.iter().all(places::can_pin);
+        let row = self.act(icons::PIN, if on || !able { "Pin to Quick access" } else { "Unpin from Quick access" }, "", move |_| {
+            places::pin(&folders, on);
+            Self::pins_changed();
+        });
+        row.enable(able)
+    }
+
     fn sort_rows(self: &Rc<Self>) -> Vec<Row> {
         let Some(tab) = self.tab() else { return Vec::new() };
         let (now, descending) = tab.view.order();
@@ -120,6 +132,7 @@ impl Window {
         rows.push(self.act("", "Select none", "", Self::select_none).enable(is_folder));
         rows.push(self.act("", "Invert selection", "", Self::invert).enable(is_folder));
         rows.push(Row::Line);
+        rows.push(self.pin_row(location.file().cloned().into_iter().collect()));
         rows.push(self.act(icons::LINK, "Copy path", "Ctrl+Shift+C", Self::copy_path).enable(is_folder));
         rows.push(self.act(glyph::TERMINAL, "Open in Terminal", "", |w| w.terminal(None)).enable(location.file().is_some_and(|f| f.path().is_some())));
         rows.push(self.act(icons::EYE, if settings::get().hidden_files { "Hide hidden files" } else { "Show hidden files" }, "Ctrl+H", Self::toggle_hidden));
@@ -157,6 +170,7 @@ impl Window {
             rows.push(self.act(icons::TAB, "Open in new tab", "", |w| {
                 w.selected().iter().for_each(|f| w.add_tab(Location::Folder(f.destination()), false));
             }));
+            rows.push(self.pin_row(files.iter().map(|f| f.destination()).collect()));
         } else if files.len() == 1 {
             let chosen = first.clone();
             rows.push(self.act("", "Open with…", "", move |w| props::open_with(&w.parent(), &chosen)));
@@ -203,6 +217,9 @@ impl Window {
             self.act(icons::OPEN, "Open", "", move |w| w.go(one.clone())),
             self.act(icons::TAB, "Open in new tab", "", move |w| w.add_tab(two.clone(), false)),
         ];
+        if let Some(file) = location.file().filter(|f| places::can_pin(f)) {
+            rows.push(self.pin_row(vec![file.clone()]));
+        }
         if location.file().is_some_and(|f| f.equal(&places::trash())) {
             rows.push(self.act(icons::TRASH, "Empty Recycle Bin", "", Self::empty_trash));
         }
@@ -466,6 +483,9 @@ impl Window {
             match ops::rename_to(&meta.file.0, &name) {
                 Ok(file) => {
                     popover.popdown();
+                    if places::pin_renamed(&meta.file.0, &file) {
+                        Self::pins_changed();
+                    }
                     if let (Some(tab), Some(folder)) = (window.tab(), file.parent()) {
                         window.reveal(&Rc::downgrade(&tab), &folder, &[file], false);
                     }
@@ -486,6 +506,7 @@ impl Window {
                 }
             });
         });
+        menu::close();
         popover.popup();
         entry.grab_focus();
         // The ending mostly stays.

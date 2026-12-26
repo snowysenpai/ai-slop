@@ -8,6 +8,7 @@ description = "Lock screen of the Snowy desktop"
 [dependencies]
 gtk = { package = "gtk4", version = "0.9", features = ["v4_14"] }
 gtk4-session-lock = "0.1"
+gtk4-layer-shell = "0.5"
 libloading = "0.8"
 serde_json.workspace = true
 snowy-ui = { path = "../ui" }

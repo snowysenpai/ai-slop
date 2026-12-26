@@ -173,6 +173,8 @@ fn talk(socket: &mut (impl Read + Write), user: &str, password: &str, desktop: &
         format!("XDG_SESSION_DESKTOP={}", desktop.id),
         format!("DESKTOP_SESSION={}", desktop.id),
         format!("XDG_CURRENT_DESKTOP={}", desktop.names),
+        // The last picture stays on the screens until the session has one, see welcome.rs of the compositor.
+        "SNOWY_KEPT_PICTURE=1".to_owned(),
     ];
     // greetd hands the command to a shell, as desktop files expect.
     let start = json!({"type": "start_session", "cmd": [STARTER, desktop.command], "env": env});

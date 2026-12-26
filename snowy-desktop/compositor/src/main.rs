@@ -23,6 +23,7 @@ mod screens;
 mod smooth;
 mod state;
 mod udev;
+mod welcome;
 mod windows;
 mod x11;
 mod winit;
@@ -56,10 +57,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let nested = std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_some();
     let mut event_loop: EventLoop<Snowy> = EventLoop::try_new()?;
     let mut state = Snowy::new(&event_loop, Display::new()?)?;
+    // Not for programs started from here.
+    let kept = std::env::var_os(welcome::KEPT).is_some();
+    std::env::remove_var(welcome::KEPT);
     if nested {
         winit::init(&event_loop, &mut state)?;
     } else {
-        udev::init(&event_loop, &mut state)?;
+        udev::init(&event_loop, &mut state, kept)?;
     }
 
     // Everything started from here on belongs to this desktop.
@@ -91,6 +95,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         // The lock screen asks who signs in. Nothing else runs, and the keys that start programs do nothing.
         state.lock_screen();
     } else {
+        // SNOWY_WELCOME=1 is for tests in a window.
+        if !nested || std::env::var_os("SNOWY_WELCOME").is_some() {
+            state.welcome();
+        }
         keep_running("snowy-shell", "SNOWY_SHELL", || {});
     }
     if !nested && !greeter {
@@ -105,6 +113,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::remove_file(&state.ipc.path).ok();
     state.clips.end();
     info!("session ended");
+    if state.leaving && state.keep_picture() {
+        // Without putting anything away, which would clear the screens.
+        std::process::exit(0);
+    }
     Ok(())
 }
 

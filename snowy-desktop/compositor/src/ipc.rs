@@ -147,6 +147,10 @@ enum Request {
     /// Write this into the active window.
     Type(String),
     UseLayout(usize),
+    /// The desktop is drawn.
+    Ready,
+    /// From the login screen: somebody signed in.
+    Leave,
     /// End the session.
     Quit,
 }
@@ -304,6 +308,8 @@ impl Snowy {
             }
             Request::Type(text) => self.type_text(text),
             Request::UseLayout(index) => self.use_layout(index),
+            Request::Ready => self.desktop_ready(),
+            Request::Leave => self.leave(),
             Request::Quit => self.signal.stop(),
         }
     }

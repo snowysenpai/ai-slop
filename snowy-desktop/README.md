@@ -10,7 +10,8 @@ session on the login screen, and the other ones stay as they are.
 - `theme/` draws the mouse pointers and the window buttons that Chrome and others show, at every sign-in and only for this session
 - `lock/` is the lock screen. The compositor hides everything first and keeps it hidden if the lock screen crashes.
 - `explorer/` and `settings/` are File Explorer and Settings. Browsers and other programs that ask the desktop portal
-  for a file get the window of the Explorer too (`snowy-explorer --portal`, started by D-Bus). This counts only in Snowy.
+  for a file get the window of the Explorer too (`snowy-explorer --portal`, started by D-Bus), and their "Show in folder" opens it with the file selected. This counts
+  only in Snowy.
 - `terminal/` is a tabbed terminal that runs PowerShell (`pwsh`) unless told otherwise, built on VTE.
 - `ui/` is the look they share.
 
@@ -58,6 +59,9 @@ sudo ./install-login.sh      # counts from the next restart on
 sudo snowy-login --undo      # back to the one from before
 sudo snowy-login --remove    # the same, and deletes its files
 ```
+
+After the password it shows "Welcome" until the desktop is drawn. Its last picture stays on the screens until the session
+takes them over, so that they need not go dark in between; whether that works depends on the graphics driver.
 
 The old login screen stays installed and takes over if this one keeps failing. If neither helps, Ctrl+Alt+F3 opens a text
 console for the second command. The login screen runs copies of the programs, so run the first command again after updates.

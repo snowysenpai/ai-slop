@@ -35,6 +35,17 @@ pub fn watch(action: impl Fn(Vec<String>, usize) + 'static) -> Option<UnixStream
     Some(stream)
 }
 
+/// Has the compositor end the login screen with this picture. Returns whether it will.
+pub fn leave() -> bool {
+    let stream = std::env::var_os("SNOWY_SOCKET").and_then(|path| UnixStream::connect(path).ok());
+    stream.is_some_and(|mut stream| {
+        let sent = stream.write_all(b"\"leave\"\n").is_ok();
+        // The compositor does not listen to somebody who has already gone.
+        std::mem::forget(stream);
+        sent
+    })
+}
+
 pub fn use_layout(mut stream: &UnixStream, index: usize) {
     if let Err(err) = writeln!(stream, "{{\"use_layout\":{index}}}") {
         eprintln!("could not switch the keyboard: {err}");

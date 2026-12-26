@@ -78,14 +78,19 @@ fn card(icon: &gio::Icon, lines: &[&gtk::Widget]) -> gtk::Box {
 
 /// Returns the page and how many items it shows.
 pub fn home(window: &Rc<Window>) -> (gtk::Widget, u32) {
-    let known = places::known();
-    let quick = known.iter().map(|known| {
+    let pinned = places::quick();
+    let quick = pinned.iter().map(|file| {
+        let place = Location::Folder(file.clone());
+        let below = match file.parent() {
+            Some(folder) if !places::known().iter().any(|k| k.file.equal(file)) => shorten(&folder),
+            _ => "Stored locally".into(),
+        };
         let pin = Glyph::new(PIN, 12).area;
         pin.set_halign(gtk::Align::Start);
         pin.add_css_class("pin");
-        card(&places::themed(&[known.icon, "folder"]), &[line(known.name, "name").upcast_ref(), line("Stored locally", "below").upcast_ref(), pin.upcast_ref()])
+        card(&place.icon(), &[line(&place.title(), "name").upcast_ref(), line(&below, "below").upcast_ref(), pin.upcast_ref()])
     });
-    let files: Rc<Vec<_>> = Rc::new(known.iter().map(|k| k.file.clone()).collect());
+    let files: Rc<Vec<_>> = Rc::new(pinned.clone());
     let (weak, opened) = (Rc::downgrade(window), files.clone());
     let open = move |index: usize| {
         if let Some(window) = weak.upgrade() {
@@ -108,7 +113,7 @@ pub fn home(window: &Rc<Window>) -> (gtk::Widget, u32) {
     all.add_css_class("page");
     all.append(&quick);
     all.append(&section(&chip, &recent));
-    (all.upcast(), known.len() as u32 + count)
+    (all.upcast(), pinned.len() as u32 + count)
 }
 
 fn recent(window: &Rc<Window>) -> (gtk::Box, u32) {

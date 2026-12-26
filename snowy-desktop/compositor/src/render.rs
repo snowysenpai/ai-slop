@@ -10,7 +10,7 @@ use smithay::backend::renderer::element::utils::{CropRenderElement, RescaleRende
 use smithay::backend::renderer::element::{AsRenderElements, Kind};
 use smithay::backend::renderer::gles::element::PixelShaderElement;
 use smithay::backend::renderer::gles::{GlesRenderer, GlesTexProgram};
-use smithay::desktop::{layer_map_for_output, Space, Window};
+use smithay::desktop::{layer_map_for_output, LayerSurface, Space, Window};
 use smithay::input::pointer::{CursorImageAttributes, CursorImageStatus};
 use smithay::output::Output;
 use smithay::render_elements;
@@ -75,6 +75,10 @@ pub struct Scene<'a> {
     pub lock: Option<Vec<(Output, WlSurface)>>,
     /// Screens that a full screen window covers.
     pub covered: Vec<Output>,
+    /// What hides each screen until the desktop is there, and how much of it is left.
+    welcome: Vec<(Output, LayerSurface, f32)>,
+    /// Neither the login screen's last picture nor the first of the session has one.
+    pointerless: bool,
 }
 
 /// A window to draw, from front to back, with what its frame looks like if the desktop draws one.
@@ -107,7 +111,7 @@ impl Scene<'_> {
         let screen = self.space.output_geometry(output).unwrap_or_default();
         let origin = screen.loc;
         let mut elements = Vec::new();
-        if with_pointer && screen.to_f64().contains(self.pointer) {
+        if with_pointer && !self.pointerless && screen.to_f64().contains(self.pointer) {
             elements = self.pointer(renderer, origin, scale);
             if let Some((icon, beside)) = self.dragged.as_ref().filter(|(icon, _)| icon.alive() && self.lock.is_none()) {
                 let at = (self.pointer - origin.to_f64() + beside.to_f64()).to_physical(scale).to_i32_round();
@@ -122,12 +126,22 @@ impl Scene<'_> {
             return elements;
         }
 
+        for (_, surface, left) in self.welcome.iter().filter(|(o, ..)| o == output) {
+            elements.extend(surface.render_elements::<Element>(renderer, (0, 0).into(), scale, *left));
+            if *left == 1.0 {
+                return elements;
+            }
+        }
+
         let program = if self.previews.is_empty() { None } else { self.frames.smoother.program(renderer) };
         let map = layer_map_for_output(output);
         // Panes of glass, each with the number of things in front of it.
         let mut panes: Vec<(usize, String, usize, Pane, Rectangle<i32, Physical>, f32)> = Vec::new();
         let mut add_layers = |glass: &Glass, elements: &mut Vec<Element>, renderer: &mut GlesRenderer, layer| {
             for surface in map.layers_on(layer).rev() {
+                if surface.namespace() == crate::welcome::NAME {
+                    continue;
+                }
                 let Some(mut place) = map.layer_geometry(surface) else { continue };
                 let appeared = if surface.namespace() == THUMBNAILS { self.appeared } else { 1.0 };
                 place.loc.y += (RISE * (1.0 - appeared)).round() as i32;
@@ -248,6 +262,8 @@ impl Snowy {
         let on = |name: &'static str, list: &[Preview]| -> Vec<_> {
             list.iter().filter_map(|p| Some((name, self.entry(p.id)?.window.clone(), p.place()))).collect()
         };
+        let welcome: Vec<_> = self.space.outputs().filter_map(|o| self.cover_of(o).map(|(surface, left)| (o.clone(), surface, left))).collect();
+        let pointerless = self.leaving || welcome.iter().any(|(.., left)| *left == 1.0);
         let previews = [on(SWITCHER, &self.previews), on(THUMBNAILS, &self.thumbnails)].concat();
         Scene {
             space: &self.space,
@@ -264,6 +280,8 @@ impl Snowy {
             appeared: self.thumbnails_since.map_or(0.0, |since| eased(since.elapsed(), APPEAR)),
             lock,
             covered,
+            welcome,
+            pointerless,
         }
     }
 

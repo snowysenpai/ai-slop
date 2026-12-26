@@ -7,6 +7,7 @@ use gtk::{gio, glib};
 
 use crate::glyphs;
 use crate::ops::name_of;
+use crate::settings::{self, Settings};
 
 #[derive(Clone, Debug)]
 pub enum Location {
@@ -34,7 +35,7 @@ pub struct Known {
     pub file: gio::File,
 }
 
-/// The pinned folders. Their real names depend on the language, the shown ones are those of Windows.
+/// The folders that are pinned at first. Their real names depend on the language, the shown ones are those of Windows.
 pub fn known() -> Vec<Known> {
     use glib::UserDirectory as Dir;
     let all = [
@@ -53,6 +54,49 @@ pub fn known() -> Vec<Known> {
             (path != home && path.is_dir()).then(|| Known { name, icon, file: gio::File::for_path(path) })
         })
         .collect()
+}
+
+/// The pinned folders: those of the user, then what was added.
+pub fn quick() -> Vec<gio::File> {
+    let (pinned, unpinned) = settings::pins();
+    let own = known().into_iter().filter(|k| !unpinned.iter().any(|name| name == k.name)).map(|k| k.file);
+    own.chain(pinned.iter().map(|uri| gio::File::for_uri(uri))).collect()
+}
+
+pub fn can_pin(file: &gio::File) -> bool {
+    !in_trash(file) && !file.equal(&network())
+}
+
+pub fn pin(files: &[gio::File], on: bool) {
+    let known = known();
+    settings::change(|s| {
+        for file in files {
+            set_pin(s, &file.uri(), known.iter().find(|k| k.file.equal(file)).map(|k| k.name), on);
+        }
+    });
+}
+
+fn set_pin(settings: &mut Settings, uri: &str, known: Option<&str>, on: bool) {
+    // Folders of the user are there by themselves, so for them only the opposite is kept.
+    let (list, entry, listed) = match known {
+        Some(name) => (&mut settings.unpinned, name, !on),
+        None => (&mut settings.pinned, uri, on),
+    };
+    if !listed {
+        list.retain(|e| e != entry);
+    } else if !list.iter().any(|e| e == entry) {
+        list.push(entry.to_owned());
+    }
+}
+
+/// A pinned folder that gets another name stays pinned.
+pub fn pin_renamed(old: &gio::File, new: &gio::File) -> bool {
+    let (old, new) = (old.uri(), new.uri());
+    let found = settings::pins().0.iter().any(|uri| *uri == old);
+    if found {
+        settings::change(|s| s.pinned.iter_mut().filter(|uri| **uri == old).for_each(|uri| *uri = new.to_string()));
+    }
+    found
 }
 
 pub fn trash() -> gio::File {
@@ -236,6 +280,19 @@ mod tests {
         assert_eq!(path("file:///tmp/a%20b"), Path::new("/tmp/a b"));
         assert_eq!(path("~/x"), glib::home_dir().join("x"));
         assert!(parse(" Home ", None) == Some(Location::Home) && parse("  ", None).is_none());
+    }
+
+    #[test]
+    fn pins_are_kept_once() {
+        let mut s = Settings::default();
+        for _ in 0..2 {
+            set_pin(&mut s, "file:///a", None, true);
+            set_pin(&mut s, "file:///m", Some("Music"), false);
+        }
+        assert_eq!((s.pinned.len(), s.unpinned.as_slice()), (1, &["Music".to_owned()][..]));
+        set_pin(&mut s, "file:///a", None, false);
+        set_pin(&mut s, "file:///m", Some("Music"), true);
+        assert!(s.pinned.is_empty() && s.unpinned.is_empty());
     }
 
     #[test]

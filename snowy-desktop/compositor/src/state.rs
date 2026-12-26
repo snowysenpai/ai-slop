@@ -113,6 +113,10 @@ pub struct Snowy {
 
     /// Some while the screen is locked.
     pub lock: Option<Lock>,
+    /// Some until the desktop is there.
+    pub welcome: Option<crate::welcome::Welcome>,
+    /// The login screen is about to make room for the session.
+    pub leaving: bool,
 
     pub frames: Frames,
     pub glass: Glass,
@@ -220,6 +224,8 @@ impl Snowy {
             peek: None,
             focused_layer: None,
             lock: None,
+            welcome: None,
+            leaving: false,
             frames: Frames::default(),
             glass: Glass::default(),
             hover: None,
